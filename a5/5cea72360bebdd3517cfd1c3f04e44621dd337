@@ -1,0 +1,19 @@
+tools/sirius/connector/context.cpp
+  s_f1dc34816960f8::t_f9c751292699c7 32-33,49,85-86,159,165,202-203
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "a55cea72360bebdd3517cfd1c3f04e44621dd337",
+  "prompts": {},
+  "sessions": {
+    "s_f1dc34816960f8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a210c3-0e20-75b1-b60a-d77a0a9117d6",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}
