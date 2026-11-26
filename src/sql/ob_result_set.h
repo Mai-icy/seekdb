@@ -129,6 +129,7 @@ public:
   /// get number of rows affected by INSERT/UPDATE/DELETE
   int64_t get_affected_rows() const;
   int64_t get_return_rows() const { return return_rows_; }
+  void add_return_rows(const int64_t rows) { return_rows_ += rows; }
   /// get warning count during the execution
   int64_t get_warning_count() const;
   /// get statement id
@@ -159,6 +160,7 @@ public:
 
   void set_p_column_fileds(common::ColumnsFieldIArray *p_columns_field ) { p_field_columns_ = p_columns_field; }
   void set_exec_result(ObIExecuteResult *exec_result) { exec_result_ = exec_result; }
+  ObIExecuteResult *get_exec_result() { return exec_result_; }
   ExternalRetrieveInfo &get_external_retrieve_info() { return external_retrieve_info_; }
   ObIArray<ObRawExpr*> &get_external_params();
   ObIArray<ObRawExpr*> &get_into_exprs();
@@ -249,6 +251,7 @@ public:
   int end_trans(const bool is_rollback);
   void set_is_from_plan_cache(bool is_from_plan_cache) { is_from_plan_cache_ = is_from_plan_cache; }
   void set_is_inner_result_set(const bool v) { is_inner_result_set_ = v; }
+  bool is_inner_result_set() const { return is_inner_result_set_; }
   bool get_is_from_plan_cache() const { return  is_from_plan_cache_; }
   const ObICmd *get_cmd() const { return cmd_; }
   ObICmd *get_cmd() { return cmd_; }
@@ -411,6 +414,7 @@ private:
   query::ObIPlanCacheAccessService &plan_cache_access_service_;
   int64_t begin_timestamp_;
   ObIExecuteResult *exec_result_;
+  class SiriusQueryResult *sirius_result_ = nullptr;
   ObICmd *cmd_;
   char inner_exec_ctx_buf_[sizeof(ObExecContext)];
   ObExecContext *inner_exec_ctx_;

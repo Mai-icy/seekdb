@@ -10961,6 +10961,20 @@
     "background_cn": "",
     "ref_url": ""
   },
+  "execution_backend": {
+    "id": 10754,
+    "name": "execution_backend",
+    "default_value": "0",
+    "base_value": "0",
+    "data_type": "enum",
+    "info": "Select CPU or explicit Sirius whole-query GPU execution for this session. GPU errors are not retried on CPU.",
+    "flags": "SESSION | NEED_SERIALIZE | INFLUENCE_PLAN",
+    "enum_names": ["cpu", "gpu"],
+    "publish_version": "1.0.0.0",
+    "info_cn": "选择当前会话的 CPU 或 Sirius 整查询 GPU 执行后端",
+    "background_cn": "",
+    "ref_url": ""
+  },
   "ob_sparse_drop_ratio_search": {
     "id": 10753,
     "name": "ob_sparse_drop_ratio_search",

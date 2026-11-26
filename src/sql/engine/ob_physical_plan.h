@@ -34,6 +34,8 @@
 #include "sql/monitor/ob_plan_info_manager.h"
 #include "sql/engine/ob_subschema_ctx.h"
 
+struct SiriusPlanRelation;
+
 namespace oceanbase
 {
 
@@ -72,6 +74,8 @@ public:
 
   virtual void destroy();
   virtual void reset();
+  const SiriusPlanRelation *get_sirius_plan() const { return sirius_plan_; }
+  void set_sirius_plan(const SiriusPlanRelation *plan) { sirius_plan_ = plan; }
   void set_is_last_exec_succ(bool val) { stat_.is_last_exec_succ_ = val; }
   bool is_last_exec_succ() const { return stat_.is_last_exec_succ_; }
   const ObString &get_constructed_sql() const { return stat_.constructed_sql_; }
@@ -403,6 +407,8 @@ private:
    *  and 3, which is good for the performance.
    */
 
+  // Coordinator-local export; remote CPU fragments do not consume it.
+  const SiriusPlanRelation *sirius_plan_ = nullptr;
   //for fill_result_set
   common::ColumnsFieldArray field_columns_;
   common::ParamsFieldArray param_columns_;

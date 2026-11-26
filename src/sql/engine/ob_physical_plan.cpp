@@ -121,6 +121,7 @@ ObPhysicalPlan::~ObPhysicalPlan()
 void ObPhysicalPlan::reset()
 {
   ObPlanCacheObject::reset();
+  sirius_plan_ = nullptr;
   phy_hint_.reset();
   root_op_spec_ = NULL;
   param_count_ = 0;
