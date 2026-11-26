@@ -1,0 +1,27 @@
+tools/sirius/connector/source_factory.hpp
+  s_f1dc34816960f8::t_2e62c70bdc0e3a 17-19,22-38,40
+tools/sirius/connector/context.cpp
+  s_f1dc34816960f8::t_61b741b04c0e8b 98
+  s_f1dc34816960f8::t_0fa0b61ee67273 45,99-101,104,119,121-123,161-162,168,375
+tools/sirius/connector/inject.cmake
+  s_f1dc34816960f8::t_2e62c70bdc0e3a 17,19
+  s_f1dc34816960f8::t_2bfe112d100bfd 18,20-21
+tools/sirius/connector/source_factory.cpp
+  s_f1dc34816960f8::t_6c298bbe1a08ca 15-19,21,25,28,32,36-288,290,293,298-309
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "1d1d6f01691a2f853fec3d47d15efcb7adeb68f3",
+  "prompts": {},
+  "sessions": {
+    "s_f1dc34816960f8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a210c3-0e20-75b1-b60a-d77a0a9117d6",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}
