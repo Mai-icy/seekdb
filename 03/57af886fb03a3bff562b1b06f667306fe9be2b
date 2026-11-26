@@ -1,0 +1,21 @@
+tools/sirius/ADAPTER.md
+  s_f1dc34816960f8::t_21a45c0adc87ff 226-227
+tools/sirius/connector/README.md
+  s_f1dc34816960f8::t_21a45c0adc87ff 24-25,29-31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "0357af886fb03a3bff562b1b06f667306fe9be2b",
+  "prompts": {},
+  "sessions": {
+    "s_f1dc34816960f8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a210c3-0e20-75b1-b60a-d77a0a9117d6",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}
