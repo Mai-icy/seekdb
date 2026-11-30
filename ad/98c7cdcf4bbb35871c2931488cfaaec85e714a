@@ -1,0 +1,57 @@
+src/observer/change_stream/ob_change_stream_dispatcher.cpp
+  s_f1dc34816960f8::t_1a8ac0ba0db358 334-335,341,365,516
+src/observer/change_stream/ob_change_stream_mgr.cpp
+  s_f1dc34816960f8::t_1a8ac0ba0db358 40
+src/sql/engine/sirius/sirius_query_result.cpp
+  s_f1dc34816960f8::t_54e7dfdcb08165 48,100-101,173,373,394,396-397,399,402-404,413,427-473,476,540,547-550,557-563,578-579,582,601
+src/data_plane/BUILD.bazel
+  s_f1dc34816960f8::t_1a8ac0ba0db358 23
+src/observer/schema/ob_schema_service_sql_impl.cpp
+  s_f1dc34816960f8::t_1a8ac0ba0db358 1301
+src/share/system_variable/ob_sys_var_meta.h
+  s_f1dc34816960f8::t_1a8ac0ba0db358 32,57
+src/observer/change_stream/ob_cs_plugin_async_index.cpp
+  s_f1dc34816960f8::t_1a8ac0ba0db358 135,137
+src/sql/engine/aggregate/ob_scalar_aggregate_op.h
+  s_f1dc34816960f8::t_1a8ac0ba0db358 52
+tools/sirius/adapter_native_plan.py
+  s_f1dc34816960f8::t_ad3be8c0d0f593 13-14,45-46,266-267,274,276,375,381
+tools/sirius/connector/README.md
+  s_f1dc34816960f8::t_5954a740dc9ea3 1,3-5,7-8,15-16,18,21-22,24-30,32-35
+src/observer/change_stream/ob_change_stream_fetcher.cpp
+  s_f1dc34816960f8::t_1a8ac0ba0db358 592,617,965-969,971
+src/observer/change_stream/ob_change_stream_dispatcher.h
+  s_f1dc34816960f8::t_1a8ac0ba0db358 74-75
+src/storage/ob_dml_running_ctx.cpp
+  s_f1dc34816960f8::t_1a8ac0ba0db358 102-104
+unittest/sql/sirius/test_native_plan.py
+  s_f1dc34816960f8::t_5954a740dc9ea3 51,53,56-57,59,80-81,126-132,212,220,224,227-229
+src/share/system_variable/ob_sys_var_meta.cpp
+  s_f1dc34816960f8::t_1a8ac0ba0db358 2189
+tools/sirius/adapter_service.py
+  s_f1dc34816960f8::t_ad3be8c0d0f593 1-2,7,21-22,25,35,39,57,65-77,80-83,85-86,88-89,91-92,94-96,98-100,102-104,106-121,123-131,133-134,142,145,202-206,213,246,255,259-264,266-270,273-281,284-302,304-306,308-312,314-315,317-321,329,331-333,343-346,348-371,373-374
+src/share/system_variable/ob_system_variable_init.cpp
+  s_f1dc34816960f8::t_1a8ac0ba0db358 9904
+tools/sirius/adapter_backend.py
+  s_f1dc34816960f8::t_ad3be8c0d0f593 1,31
+src/storage/tablet/ob_tablet_macro_info_iterator.cpp
+  s_f1dc34816960f8::t_1a8ac0ba0db358 242-247
+tools/sirius/CMakeLists.txt
+  s_f1dc34816960f8::t_5954a740dc9ea3 2-3,5-8,11-17,19,25,28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "ad98c7cdcf4bbb35871c2931488cfaaec85e714a",
+  "prompts": {},
+  "sessions": {
+    "s_f1dc34816960f8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a210c3-0e20-75b1-b60a-d77a0a9117d6",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}
