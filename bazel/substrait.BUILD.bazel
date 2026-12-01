@@ -1,0 +1,44 @@
+load("@protobuf//bazel:cc_proto_library.bzl", "cc_proto_library")
+load("@protobuf//bazel:proto_library.bzl", "proto_library")
+
+proto_library(
+    name = "type_proto",
+    srcs = ["proto/substrait/type.proto"],
+    strip_import_prefix = "/proto",
+    deps = ["@protobuf//:empty_proto"],
+)
+
+proto_library(
+    name = "extensions_proto",
+    srcs = ["proto/substrait/extensions/extensions.proto"],
+    strip_import_prefix = "/proto",
+    deps = ["@protobuf//:any_proto"],
+)
+
+proto_library(
+    name = "algebra_proto",
+    srcs = ["proto/substrait/algebra.proto"],
+    strip_import_prefix = "/proto",
+    deps = [
+        ":extensions_proto",
+        ":type_proto",
+        "@protobuf//:any_proto",
+    ],
+)
+
+proto_library(
+    name = "plan_proto",
+    srcs = ["proto/substrait/plan.proto"],
+    strip_import_prefix = "/proto",
+    deps = [
+        ":algebra_proto",
+        ":extensions_proto",
+        ":type_proto",
+    ],
+)
+
+cc_proto_library(
+    name = "plan_cc_proto",
+    deps = [":plan_proto"],
+    visibility = ["//visibility:public"],
+)

@@ -12,6 +12,7 @@ bazel_dep(name = "rules_cc", version = "0.2.25")
 bazel_dep(name = "apple_support", version = "2.8.4")
 bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_rust", version = "0.75.0")
+bazel_dep(name = "protobuf", version = "33.4")
 
 rust = use_extension("@rules_rust//rust:extensions.bzl", "rust")
 # SDK installation belongs to build.py init.
@@ -167,6 +168,16 @@ use_repo(
 register_toolchains("@local_config_cc_toolchains//:all")
 
 http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+# Substrait v0.78.0 is the plan format accepted by the current Sirius reader.
+http_archive(
+    name = "substrait_schema",
+    build_file = "//bazel:substrait.BUILD.bazel",
+    sha256 = "457cf0d9499e6eeb9cf11855f0dec3551e1f78e8963d250d0b6e5dd6616ecaa6",
+    strip_prefix = "substrait-29844f1b58a666f36493c27def553854e81328a7",
+    urls = ["https://codeload.github.com/substrait-io/substrait/tar.gz/29844f1b58a666f36493c27def553854e81328a7"],
+    type = "tar.gz",
+)
 http_archive(
     name = "pyyaml",
     urls = ["https://github.com/yaml/pyyaml/archive/refs/tags/6.0.2.tar.gz"],

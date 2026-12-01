@@ -23,7 +23,7 @@ struct Stream {
 arrow::Batch integer_batch(size_t rows = 3) {
   arrow::Batch batch; batch.rows = rows; batch.columns.resize(1);
   auto &c = batch.columns[0]; c.validity.assign((rows + 7) / 8, '\xff');
-  for (size_t i = 0; i < rows; ++i) sirius_append_le(c.values, i + 41, 8);
+  for (size_t i = 0; i < rows; ++i) append_little_endian(c.values, i + 41, 8);
   return batch;
 }
 void open(Stream &s, arrow::Reader::Next next, arrow::Limits limits = {}) {
@@ -119,10 +119,10 @@ TEST(ArrowScanReader, Utf8AndDecimalHaveStandardLayouts) {
       arrow::Limits{}, [](arrow::Batch &b) {
         b.rows = 2; b.columns.resize(2);
         b.columns[0].validity = "\1"; b.columns[0].values = "hello";
-        for (auto n : {0, 5, 5}) sirius_append_le(b.columns[0].offsets, n, 4);
+        for (auto n : {0, 5, 5}) append_little_endian(b.columns[0].offsets, n, 4);
         b.columns[1].validity = "\3";
-        sirius_append_decimal(b.columns[1].values, "-1.23", 5, 20, 2);
-        sirius_append_decimal(b.columns[1].values, "999.00", 6, 20, 2);
+        append_decimal128(b.columns[1].values, "-1.23", 5, 20, 2);
+        append_decimal128(b.columns[1].values, "999.00", 6, 20, 2);
         return true;
       }), s.value);
   ArrowSchema schema{}; ASSERT_EQ(0, s.value.get_schema(&s.value, &schema));
@@ -139,7 +139,7 @@ TEST(ArrowScanReader, RejectsMalformedStringOffsetsAndUnsupportedSchema) {
       std::vector<arrow::Field>{{"s", "u"}}, arrow::Limits{},
       [](arrow::Batch &b) {
         b.rows = 2; b.columns.resize(1); b.columns[0].validity = "\3";
-        for (auto n : {0, 3, 1}) sirius_append_le(b.columns[0].offsets, n, 4);
+        for (auto n : {0, 3, 1}) append_little_endian(b.columns[0].offsets, n, 4);
         b.columns[0].values = "abc"; return true;
       }), s.value);
   ArrowArray a{}; EXPECT_EQ(EINVAL, s.value.get_next(&s.value, &a));

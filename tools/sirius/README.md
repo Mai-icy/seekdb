@@ -1,8 +1,9 @@
 # Owner-thread Arrow queries
 
 seekdb plans and authorizes a non-locking text `SELECT`. Its SQL worker calls
-Sirius in process, passing a typed plan owned by the physical plan and the
-current execution parameters. The connector encodes this plan as Substrait.
+Sirius in process. The SeekDB exporter converts its logical plan directly to
+Substrait. The cached plan owns a template; each execution fills its own
+parameters and passes the resulting bytes and Arrow scan binding to Sirius.
 When a scan needs data, Sirius calls back on that same thread. The Arrow reader
 pulls the projected columns through a nested SQL cursor using the original
 snapshot. Sirius copies each bounded batch into its accounted buffers and sends
@@ -22,7 +23,7 @@ Build seekdb with `python3 build.py init` and
 `feat/seekdb-arrow-owner-in-tree` branch on Linux with
 `SIRIUS_BUILD_SHARED=ON` and build the `sirius_shared` target. The connector
 is part of that Sirius build. Its installed
-`sirius-c/context/seekdb_owner.h` defines the C ABI v2 used by seekdb. The checked-in
+`sirius-c/context/seekdb_owner.h` defines the C ABI v3 used by seekdb. The checked-in
 `sirius_owner_api.h` contains the matching declaration for standalone seekdb
 builds.
 

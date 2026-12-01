@@ -6,16 +6,9 @@
 #include <stdexcept>
 #include <string>
 #include <array>
+#include "sql/engine/basic/decimal128_encoding.h"
 
 namespace oceanbase { namespace sql {
-inline void sirius_append_le(std::string &out, uint64_t value, unsigned width) {
-#if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
-  out.append(reinterpret_cast<const char *>(&value), width);
-#else
-  for (unsigned i = 0; i < width; ++i) out.push_back(static_cast<char>(value >> (8 * i)));
-#endif
-}
-
 inline void sirius_append_decimal_storage(std::string &out, const void *data, unsigned width) {
   __int128 value = 0;
   if (width == 4) { int32_t v; std::memcpy(&v, data, 4); value = v; }
@@ -23,8 +16,8 @@ inline void sirius_append_decimal_storage(std::string &out, const void *data, un
   else if (width == 16) std::memcpy(&value, data, 16);
   else throw std::invalid_argument("Invalid Sirius decimal integer width");
   const auto bits = static_cast<unsigned __int128>(value);
-  sirius_append_le(out, static_cast<uint64_t>(bits), 8);
-  sirius_append_le(out, static_cast<uint64_t>(bits >> 64), 8);
+  append_little_endian(out, static_cast<uint64_t>(bits), 8);
+  append_little_endian(out, static_cast<uint64_t>(bits >> 64), 8);
 }
 
 // ObNumber's base-1e9 digits, most significant first. exponent is the
@@ -59,43 +52,8 @@ inline void sirius_append_number_digits(std::string &out, const uint32_t *digits
     value += term;
   }
   if (negative) value = 0 - value;
-  sirius_append_le(out, static_cast<uint64_t>(value), 8);
-  sirius_append_le(out, static_cast<uint64_t>(value >> 64), 8);
-}
-
-// Exact scaled decimal128; the textual ObNumber representation is converted
-// once in seekdb, never parsed as floating point or decoded per cell in Python.
-inline void sirius_append_decimal(std::string &out, const char *text, size_t length,
-                                  unsigned precision, unsigned scale) {
-  if (!length || !precision || precision > 38 || scale > precision)
-    throw std::invalid_argument("Invalid Sirius decimal shape");
-  size_t pos = 0; bool negative = text[0] == '-';
-  if (negative || text[0] == '+') ++pos;
-  bool dot = false, digit = false; unsigned fractional = 0;
-  unsigned __int128 value = 0, bound = 1;
-  for (unsigned i = 0; i < precision; ++i) bound *= 10;
-  for (; pos < length; ++pos) {
-    const char c = text[pos];
-    if (c == '.' && !dot) { dot = true; continue; }
-    if (c < '0' || c > '9') throw std::invalid_argument("Invalid Sirius decimal value");
-    digit = true;
-    if (dot && fractional >= scale) {
-      if (c != '0') throw std::invalid_argument("Sirius decimal scale mismatch");
-      continue;
-    }
-    if (value > (bound - 1 - (c - '0')) / 10)
-      throw std::overflow_error("Sirius decimal precision exceeded");
-    value = value * 10 + (c - '0');
-    if (dot) ++fractional;
-  }
-  if (!digit) throw std::invalid_argument("Empty Sirius decimal value");
-  while (fractional++ < scale) {
-    if (value > (bound - 1) / 10) throw std::overflow_error("Sirius decimal precision exceeded");
-    value *= 10;
-  }
-  if (negative) value = 0 - value;
-  sirius_append_le(out, static_cast<uint64_t>(value), 8);
-  sirius_append_le(out, static_cast<uint64_t>(value >> 64), 8);
+  append_little_endian(out, static_cast<uint64_t>(value), 8);
+  append_little_endian(out, static_cast<uint64_t>(value >> 64), 8);
 }
 
 struct SiriusBinaryColumn {
@@ -105,7 +63,7 @@ struct SiriusBinaryColumn {
   explicit SiriusBinaryColumn(unsigned w, bool v) : width(w), variable(v) { reset(); }
   void reset() {
     validity.clear(); offsets.clear(); values.clear();
-    if (variable) sirius_append_le(offsets, 0, 4);
+    if (variable) append_little_endian(offsets, 0, 4);
   }
   void mark(size_t row, bool valid) {
     if ((row % 8) == 0) validity.push_back(0);
@@ -115,7 +73,7 @@ struct SiriusBinaryColumn {
     if (is_null && !variable) values.append(width, '\0');
     if (variable) {
       if (values.size() > 16 * 1024 * 1024) throw std::length_error("Sirius string batch exceeds limit");
-      sirius_append_le(offsets, values.size(), 4);
+      append_little_endian(offsets, values.size(), 4);
     }
   }
   size_t size() const { return validity.size() + offsets.size() + values.size() + 12; }

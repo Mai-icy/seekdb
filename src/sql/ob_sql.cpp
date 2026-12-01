@@ -17,7 +17,7 @@
 #define USING_LOG_PREFIX SQL
 #include "rust/config.h"
 #include "sql/ob_sql.h"
-#include "sql/engine/sirius/sirius_plan_export.h"
+#include "sql/engine/substrait/substrait_plan.h"
 #include "sql/resolver/dml/ob_select_stmt.h"
 #include <stdexcept>
 #include "lib/json/ob_json_print_utils.h"
@@ -2326,9 +2326,10 @@ int capture_gpu_plan(ObResultSet &result, ObDMLStmt &stmt, ObLogPlan &logical_pl
     return OB_NOT_SUPPORTED;
   }
   try {
-    const auto *plan = export_sirius_plan(logical_plan, physical_plan.get_allocator());
+    const auto *plan = export_substrait_plan(logical_plan, physical_plan.get_allocator(),
+                                            "sirius_stream_0");
     physical_plan.set_is_packed(false);
-    physical_plan.set_sirius_plan(plan);
+    physical_plan.set_substrait_plan(plan);
     return OB_SUCCESS;
   } catch (const std::bad_alloc &) {
     return OB_ALLOCATE_MEMORY_FAILED;

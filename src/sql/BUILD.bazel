@@ -228,6 +228,7 @@ _SQL_RUNTIME_IMPLEMENTATION_DEPS = [
     "//src/share:local_ddl_serial_call",
     "//src/share:math_compat",
     ":_textual_sql_map_inputs",
+    "@substrait_schema//:plan_cc_proto",
     ":sql_runtime_interface",
     ":sql_runtime_internal_headers",
     "//src/sql/engine/prepare:engine_prepare",

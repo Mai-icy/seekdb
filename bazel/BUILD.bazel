@@ -10,6 +10,7 @@ exports_files([
     "compile_config.bzl",
     "build_settings.bzl",
     "final_link.bzl",
+    "substrait.BUILD.bazel",
 ])
 
 config_setting(
