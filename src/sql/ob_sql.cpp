@@ -2327,7 +2327,7 @@ int capture_gpu_plan(ObResultSet &result, ObDMLStmt &stmt, ObLogPlan &logical_pl
   }
   try {
     const auto *plan = export_substrait_plan(logical_plan, physical_plan.get_allocator(),
-                                            "sirius_stream_0");
+                                            "sirius_stream_");
     physical_plan.set_is_packed(false);
     physical_plan.set_substrait_plan(plan);
     return OB_SUCCESS;

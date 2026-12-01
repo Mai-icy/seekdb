@@ -18,6 +18,7 @@
 #include "common/mysqlclient/ob_mysql_result.h"
 #include "lib/string/ob_sql_string.h"
 #include <algorithm>
+#include <array>
 #include <vector>
 #include <cstring>
 #include <memory>
@@ -70,28 +71,33 @@ std::string format(const ObColumnSchemaV2 &column) {
 struct InputTable {
   std::string name;
   std::vector<const ObColumnSchemaV2 *> columns;
+  std::vector<arrow::Field> fields;
 };
-InputTable input_table(ObResultSet &result, const SubstraitPlan &plan) {
+InputTable input_table(ObResultSet &result, const SubstraitScan &scan) {
   auto &ctx = result.get_exec_context();
   auto *guard = ctx.get_sql_ctx()->schema_guard_;
   const ObTableSchema *table = nullptr;
-  if (!guard || guard->get_table_schema(plan.table_id, table) != OB_SUCCESS || !table)
+  if (!guard || guard->get_table_schema(scan.table_id, table) != OB_SUCCESS || !table)
     throw std::runtime_error("Cannot resolve Substrait input table schema");
-  if (table->get_schema_version() != plan.table_schema_version)
+  if (table->get_schema_version() != scan.table_schema_version)
     throw std::runtime_error("Substrait input schema changed; recompile the statement");
   if (!table->is_user_table() || table->is_index_table() || table->is_tmp_table()
       || table->get_database_id() != ctx.get_my_session()->get_database_id())
     throw std::runtime_error("Substrait input requires an ordinary table in the current database");
 
-  InputTable input{text(table->get_table_name_str()), {}};
+  InputTable input{text(table->get_table_name_str()), {}, {}};
   if (!identifier(input.name)) throw std::runtime_error("Substrait input requires lowercase table identifiers");
-  input.columns.reserve(plan.column_count);
-  for (size_t i = 0; i < plan.column_count; ++i) {
-    const auto *column = table->get_column_schema(plan.column_ids[i]);
-    if (!column || column->is_hidden() || column->is_generated_column()
-        || !identifier(text(column->get_column_name_str())))
+  input.columns.reserve(scan.column_count);
+  input.fields.reserve(scan.column_count);
+  for (size_t i = 0; i < scan.column_count; ++i) {
+    const auto *column = table->get_column_schema(scan.column_ids[i]);
+    if (!column || column->is_hidden() || column->is_generated_column())
+      throw std::runtime_error("Substrait input requires ordinary columns with lowercase identifiers");
+    auto name = text(column->get_column_name_str());
+    if (!identifier(name))
       throw std::runtime_error("Substrait input requires ordinary columns with lowercase identifiers");
     input.columns.push_back(column);
+    input.fields.push_back({std::move(name), format(*column), column->is_nullable()});
   }
   return input;
 }
@@ -103,24 +109,17 @@ constexpr uint32_t max_batch_rows = 8192;
 struct InputCursor {
   sqlclient::ObISQLConnectionGuard connection;
   ObISQLClient::ReadResult read;
-  std::vector<const ObColumnSchemaV2 *> columns;
-  std::vector<arrow::Field> fields;
-  ArrowArrayStream stream{};
   bool eof = false;
-
-  ~InputCursor() {
-    if (stream.release) stream.release(&stream);
-  }
 };
 
-int read_input_batch(InputCursor &cursor, arrow::Batch &batch) {
+int read_input_batch(const InputTable &table, InputCursor &cursor, arrow::Batch &batch) {
   int ret = OB_SUCCESS;
   auto *rows = cursor.read.get_result();
   if (!rows) return OB_ERR_UNEXPECTED;
   std::vector<SiriusBinaryColumn> buffers;
   size_t bytes = 4;
-  const auto &columns = cursor.columns;
-  for (const auto &field : cursor.fields) {
+  const auto &columns = table.columns;
+  for (const auto &field : table.fields) {
     const auto width = field.width();
     buffers.emplace_back(width, width == 0);
     bytes += buffers.back().size();
@@ -198,7 +197,7 @@ int read_input_batch(InputCursor &cursor, arrow::Batch &batch) {
 }
 
 int open_input(ObExecContext &ctx, const InputTable &table, InputCursor &cursor,
-               int &source_status) {
+               int &source_status, ArrowArrayStream &stream) {
   int ret = query::ObInnerSQLConnectionAccess::create_connection_with_external_session(
       ctx.get_my_session(), cursor.connection);
   if (OB_FAIL(ret)) return ret;
@@ -207,12 +206,8 @@ int open_input(ObExecContext &ctx, const InputTable &table, InputCursor &cursor,
   connection->set_check_priv(true);
   ObSqlString sql;
   ret = sql.append("SELECT ");
-  for (const auto *column : table.columns) {
-    const auto name = column->get_column_name_str();
-    if (OB_FAIL(ret)) return ret;
-    ret = sql.append_fmt("%s`%.*s`", cursor.fields.empty() ? "" : ", ", name.length(), name.ptr());
-    cursor.columns.push_back(column);
-    cursor.fields.push_back({text(name), format(*column), column->is_nullable()});
+  for (size_t i = 0; OB_SUCC(ret) && i < table.fields.size(); ++i) {
+    ret = sql.append_fmt("%s`%s`", i == 0 ? "" : ", ", table.fields[i].name.c_str());
   }
   if (OB_SUCC(ret)) ret = sql.append_fmt(" FROM `%s`", table.name.c_str());
   if (OB_SUCC(ret)) ret = connection->execute_read(sql.string(), cursor.read);
@@ -220,14 +215,15 @@ int open_input(ObExecContext &ctx, const InputTable &table, InputCursor &cursor,
 
   arrow::Limits limits;
   limits.rows = max_batch_rows;
-  limits.payload_bytes = max_batch_size - 4 - 12 * cursor.fields.size();
-  auto reader = std::make_unique<arrow::Reader>(cursor.fields, limits, [&cursor, &source_status](arrow::Batch &batch) {
-        source_status = read_input_batch(cursor, batch);
+  limits.payload_bytes = max_batch_size - 4 - 12 * table.fields.size();
+  auto reader = std::make_unique<arrow::Reader>(table.fields, limits,
+      [&table, &cursor, &source_status](arrow::Batch &batch) {
+        source_status = read_input_batch(table, cursor, batch);
         if (source_status != OB_SUCCESS)
           throw std::runtime_error("Sirius source scan failed: " + std::to_string(source_status));
         return batch.rows != 0;
       });
-  arrow::Reader::export_stream(std::move(reader), cursor.stream);
+  arrow::Reader::export_stream(std::move(reader), stream);
   return OB_SUCCESS;
 }
 
@@ -260,9 +256,15 @@ const SiriusOwnerApi &owner_api() {
 
 struct SourceState {
   ObExecContext &ctx;
-  const InputTable &table;
+  const std::vector<InputTable> &tables;
   int status = OB_SUCCESS;
-  std::unique_ptr<InputCursor> cursor;
+  std::vector<std::unique_ptr<InputCursor>> cursors;
+  std::array<bool, max_substrait_scans> opened{};
+
+  ~SourceState() {
+    // Close nested SQL results in the reverse order they were opened.
+    while (!cursors.empty()) cursors.pop_back();
+  }
 };
 
 int open_scan(void *source, uint64_t id, ArrowArrayStream *stream) noexcept {
@@ -270,14 +272,13 @@ int open_scan(void *source, uint64_t id, ArrowArrayStream *stream) noexcept {
   try {
     state.status = THIS_WORKER.check_status();
     if (state.status != OB_SUCCESS) return state.status;
-    if (!stream || stream->release || id != 0 || state.cursor)
+    if (!stream || stream->release || id >= state.tables.size() || state.opened[id])
       return state.status = OB_INVALID_ARGUMENT;
     auto cursor = std::make_unique<InputCursor>();
-    state.status = open_input(state.ctx, state.table, *cursor, state.status);
+    state.status = open_input(state.ctx, state.tables[id], *cursor, state.status, *stream);
     if (state.status != OB_SUCCESS) return state.status;
-    *stream = cursor->stream;
-    cursor->stream = {};
-    state.cursor = std::move(cursor);
+    state.cursors.push_back(std::move(cursor));
+    state.opened[id] = true;
   } catch (const std::bad_alloc &) {
     state.status = OB_ALLOCATE_MEMORY_FAILED;
   } catch (const std::exception &error) {
@@ -289,7 +290,7 @@ int open_scan(void *source, uint64_t id, ArrowArrayStream *stream) noexcept {
   return state.status;
 }
 
-int execute_with_inputs(ObExecContext &ctx, const InputTable &table,
+int execute_with_inputs(ObExecContext &ctx, const std::vector<InputTable> &tables,
                         const SiriusOwnerApi &api, SiriusOwnerRequest &request,
                         SiriusOwnerResult *&handle, char *error, size_t capacity) {
   int ret = OB_SUCCESS;
@@ -316,7 +317,9 @@ int execute_with_inputs(ObExecContext &ctx, const InputTable &table,
       }
     } restore{*inner, saved, saved_connection, input_snapshot, ret};
     input_snapshot = &ctx.get_das_ctx().get_snapshot();
-    SourceState source{ctx, table, OB_SUCCESS, {}};
+    SourceState source{ctx, tables, OB_SUCCESS, {}};
+    // After publishing a stream, retaining its cursor must not allocate.
+    source.cursors.reserve(tables.size());
     request.source = &source;
     request.open_scan = open_scan;
     if (api.execute(&request, &handle, error, capacity) != 0) {
@@ -379,7 +382,19 @@ int SiriusQueryResult::open(ObExecContext &ctx) {
       LOG_USER_ERROR(OB_NOT_SUPPORTED, "Missing Substrait plan; recompile the statement");
       return OB_NOT_SUPPORTED;
     }
-    const auto table = input_table(result_, *native_plan);
+    std::vector<InputTable> tables;
+    tables.reserve(native_plan->scan_count);
+    std::vector<std::vector<SiriusOwnerColumn>> column_storage(native_plan->scan_count);
+    std::vector<SiriusOwnerInput> inputs;
+    inputs.reserve(native_plan->scan_count);
+    for (size_t id = 0; id < native_plan->scan_count; ++id) {
+      const auto &table = tables.emplace_back(input_table(result_, native_plan->scans[id]));
+      auto &columns = column_storage[id];
+      columns.reserve(table.fields.size());
+      for (const auto &field : table.fields)
+        columns.push_back({field.name.c_str(), field.format.c_str()});
+      inputs.push_back({id, columns.data(), columns.size()});
+    }
     const auto *fields = result_.get_field_columns();
     if (!fields || fields->count() < 1 || fields->count() > 1024) return OB_NOT_SUPPORTED;
     const auto &read_view = ctx.get_das_ctx().get_snapshot();
@@ -387,20 +402,6 @@ int SiriusQueryResult::open(ObExecContext &ctx) {
                           std::to_string(read_view.tx_id().get_id()) + ":" +
                           std::to_string(read_view.tx_seq().get_branch()) + ":" +
                           std::to_string(read_view.tx_seq().get_seq());
-    struct Column {
-      std::string name;
-      std::string format;
-    };
-    std::vector<Column> column_storage;
-    column_storage.reserve(table.columns.size());
-    for (const auto *column : table.columns)
-      column_storage.push_back({text(column->get_column_name_str()), format(*column)});
-    std::vector<SiriusOwnerColumn> columns;
-    columns.reserve(column_storage.size());
-    for (const auto &column : column_storage)
-      columns.push_back({column.name.c_str(), column.format.c_str()});
-    const SiriusOwnerInput input{0, columns.data(), columns.size()};
-
     const auto substrait = bind_substrait_plan(
         *native_plan, ctx.get_physical_plan_ctx()->get_param_store());
 
@@ -412,11 +413,11 @@ int SiriusQueryResult::open(ObExecContext &ctx) {
 
     api_ = &owner_api();
     SiriusOwnerRequest request{
-        substrait.data(), substrait.size(), &input, 1,
+        substrait.data(), substrait.size(), inputs.data(), inputs.size(),
         snapshot.c_str(), static_cast<size_t>(fields->count()), max_batch_rows, max_batch_size,
         nullptr, nullptr};
     char error[1024]{};
-    if (OB_FAIL(execute_with_inputs(ctx, table, *api_, request, handle_, error, sizeof(error)))) {
+    if (OB_FAIL(execute_with_inputs(ctx, tables, *api_, request, handle_, error, sizeof(error)))) {
       release_result();
       LOG_WARN("Sirius owner-thread execution failed", K(ret), "reason", error);
       if (ret == OB_NOT_SUPPORTED && error[0]) LOG_USER_ERROR(OB_NOT_SUPPORTED, error);

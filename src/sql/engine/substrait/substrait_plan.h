@@ -22,20 +22,27 @@
 namespace oceanbase::sql {
 class ObLogPlan;
 
+inline constexpr size_t max_substrait_scans = 64;
+
+struct SubstraitScan {
+  uint64_t table_id;
+  int64_t table_schema_version;
+  const uint64_t *column_ids;
+  size_t column_count;
+};
+
 // The plan allocator owns the template and the scan metadata. No execution
 // parameter, transaction state or reader is retained by the cached plan.
 struct SubstraitPlan {
   const char *data;
   size_t size;
-  uint64_t table_id;
-  int64_t table_schema_version;
-  const uint64_t *column_ids;
-  size_t column_count;
-  bool has_parameters;
+  const SubstraitScan *scans;
+  size_t scan_count;
+  bool needs_binding;
 };
 
-// named_input overrides the catalog table name for a query-local data source.
+// With a prefix, each read names its input using the scan's zero-based index.
 const SubstraitPlan *export_substrait_plan(ObLogPlan &plan, common::ObIAllocator &allocator,
-                                          std::string_view named_input = {});
+                                          std::string_view input_prefix = {});
 std::string bind_substrait_plan(const SubstraitPlan &plan, const common::ParamStore &parameters);
 } // namespace oceanbase::sql
