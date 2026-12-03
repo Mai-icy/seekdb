@@ -464,6 +464,11 @@ int ObCmdExecutor::execute(ObExecContext &ctx, ObICmd &cmd)
         DEFINE_EXECUTE_CMD(ObDropRoutineStmt, ObDropRoutineExecutor);
         break;
       }
+      case stmt::T_SIRIUS_PIN_TABLE: {
+        const auto &pin = static_cast<const SiriusPinTableStmt &>(cmd);
+        ret = pin_sirius_table(ctx, pin.table_, pin.columns_);
+        break;
+      }
       case stmt::T_CALL_PROCEDURE: {
         DEFINE_EXECUTE_CMD(ObCallProcedureStmt, ObCallProcedureExecutor);
         sql_text = ObString::make_empty_string();  // do not record

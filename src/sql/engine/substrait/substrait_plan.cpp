@@ -354,6 +354,7 @@ struct Scan {
   uint64_t table_id;
   int64_t table_version;
   std::vector<uint64_t> column_ids;
+  bool has_snapshot_query;
 };
 
 std::string serialize(const ::substrait::Plan &plan)
@@ -392,7 +393,7 @@ public:
     scans.reserve(scans_.size());
     for (const auto &scan : scans_) {
       const auto *ids = copy(allocator, scan.column_ids.data(), scan.column_ids.size());
-      scans.push_back({scan.table_id, scan.table_version, ids, scan.column_ids.size()});
+      scans.push_back({scan.table_id, scan.table_version, ids, scan.column_ids.size(), scan.has_snapshot_query});
     }
     const auto *scan_metadata = copy(allocator, scans.data(), scans.size());
     auto *memory = allocator.alloc(sizeof(SubstraitPlan));
@@ -872,7 +873,10 @@ private:
     if (!guard || guard->get_table_schema(scan.get_ref_table_id(), table) != OB_SUCCESS || !table)
       throw std::runtime_error("Cannot resolve Substrait input table");
     const auto id = scans_.size();
-    auto &metadata = scans_.emplace_back(Scan{table->get_table_id(), table->get_schema_version(), {}});
+    const auto *item = scan.get_plan()->get_stmt()->get_table_item_by_id(scan.get_table_id());
+    const bool has_snapshot_query = item && item->snapshot_query_type_ != TableItem::NOT_USING;
+    auto &metadata = scans_.emplace_back(
+        Scan{table->get_table_id(), table->get_schema_version(), {}, has_snapshot_query});
 
     Relation input;
     const bool storage_aggregate = !scan.get_pushdown_aggr_exprs().empty();

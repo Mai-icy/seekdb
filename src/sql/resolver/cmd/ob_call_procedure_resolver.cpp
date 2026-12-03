@@ -31,6 +31,21 @@ namespace sql
 {
 namespace
 {
+bool is_sirius_pin_call(const ParseNode *name)
+{
+  return name && name->type_ == T_SP_ACCESS_NAME && name->num_child_ == 3
+      && name->children_ && !name->children_[0] && !name->children_[1]
+      && name->children_[2] && name->children_[2]->type_ == T_IDENT
+      && ObString(name->children_[2]->str_len_, name->children_[2]->str_value_)
+             .case_compare("sirius_pin_table") == 0
+      && sirius_arrow_pin_enabled();
+}
+
+bool literal_arg(const ParseNode *node)
+{
+  return node && node->type_ == T_VARCHAR && node->str_len_ > 0 && node->str_value_;
+}
+
 // Keep expressions that need a PL namespace or type expansion on the old path.
 bool can_reuse_call_param(const ObRawExpr *expr)
 {
@@ -311,6 +326,24 @@ int ObCallProcedureResolver::resolve(const ParseNode &parse_tree)
   ObCallProcedureStmt *stmt = NULL;
   ParseNode *name_node = parse_tree.children_[0];
   ParseNode *params_node = parse_tree.children_[1];
+  if (is_sirius_pin_call(name_node)) {
+    if (!params_node || params_node->type_ != T_SP_CPARAM_LIST || params_node->num_child_ != 2
+        || !literal_arg(params_node->children_[0]) || !literal_arg(params_node->children_[1])) {
+      LOG_USER_ERROR(OB_NOT_SUPPORTED, "CALL sirius_pin_table requires two nonempty string literals");
+      return OB_NOT_SUPPORTED;
+    }
+    auto *pin = create_stmt<SiriusPinTableStmt>();
+    if (!pin) return OB_ALLOCATE_MEMORY_FAILED;
+    const auto *table = params_node->children_[0];
+    const auto *columns = params_node->children_[1];
+    if (OB_FAIL(ob_write_string(*params_.allocator_, ObString(table->str_len_, table->str_value_), pin->table_))) {
+    } else if (OB_FAIL(ob_write_string(*params_.allocator_,
+        ObString(columns->str_len_, columns->str_value_), pin->columns_))) {
+    } else {
+      stmt_ = pin;
+    }
+    return ret;
+  }
   ObString db_name;
   ObString package_name;
   ObString sp_name;

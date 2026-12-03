@@ -146,6 +146,17 @@ private:
   DISALLOW_COPY_AND_ASSIGN(ObCallProcedureInfo);
 };
 
+class SiriusPinTableStmt : public ObCMDStmt
+{
+public:
+  SiriusPinTableStmt() : ObCMDStmt(nullptr, stmt::T_SIRIUS_PIN_TABLE) {}
+  ObString table_;
+  ObString columns_;
+};
+
+bool sirius_arrow_pin_enabled();
+int pin_sirius_table(ObExecContext &ctx, const ObString &table, const ObString &columns);
+
 class ObCallProcedureStmt : public ObCMDStmt
 {
 public:

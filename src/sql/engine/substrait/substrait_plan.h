@@ -29,6 +29,7 @@ struct SubstraitScan {
   int64_t table_schema_version;
   const uint64_t *column_ids;
   size_t column_count;
+  bool has_snapshot_query;
 };
 
 // The plan allocator owns the template and the scan metadata. No execution
