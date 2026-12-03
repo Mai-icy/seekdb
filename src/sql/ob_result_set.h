@@ -129,7 +129,6 @@ public:
   /// get number of rows affected by INSERT/UPDATE/DELETE
   int64_t get_affected_rows() const;
   int64_t get_return_rows() const { return return_rows_; }
-  void add_return_rows(const int64_t rows) { return_rows_ += rows; }
   /// get warning count during the execution
   int64_t get_warning_count() const;
   /// get statement id
@@ -160,7 +159,6 @@ public:
 
   void set_p_column_fileds(common::ColumnsFieldIArray *p_columns_field ) { p_field_columns_ = p_columns_field; }
   void set_exec_result(ObIExecuteResult *exec_result) { exec_result_ = exec_result; }
-  ObIExecuteResult *get_exec_result() { return exec_result_; }
   ExternalRetrieveInfo &get_external_retrieve_info() { return external_retrieve_info_; }
   ObIArray<ObRawExpr*> &get_external_params();
   ObIArray<ObRawExpr*> &get_into_exprs();

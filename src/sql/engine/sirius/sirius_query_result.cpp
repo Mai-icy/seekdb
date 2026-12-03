@@ -37,6 +37,7 @@
 #include <dlfcn.h>
 #endif
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
@@ -245,10 +246,11 @@ struct StorageCursor {
 };
 
 struct InputCursor {
+  explicit InputCursor(uint32_t rows) : batch_rows(rows) {}
   sqlclient::ObISQLConnectionGuard connection;
   ObISQLClient::ReadResult read;
   std::unique_ptr<StorageCursor> storage;
-  uint32_t batch_rows = max_batch_rows;
+  const uint32_t batch_rows;
   bool eof = false;
 };
 
@@ -261,9 +263,7 @@ int read_input_batch(const InputTable &table, InputCursor &cursor, arrow::Batch 
   size_t bytes = 4;
   const auto &columns = table.columns;
   for (const auto &field : table.fields) {
-    const auto width = field.width();
-    buffers.emplace_back(width, width == 0);
-    bytes += buffers.back().size();
+    bytes += buffers.emplace_back(field.width()).size();
   }
   auto append_value = [&](size_t c, uint32_t row, const auto &value) -> int {
     constexpr bool from_storage = std::is_same_v<std::decay_t<decltype(value)>, ObDatum>;
@@ -406,12 +406,10 @@ int open_input(ObExecContext &ctx, const InputTable &table, InputCursor &cursor,
   return OB_SUCCESS;
 }
 
-using ExecuteCheckpoint = decltype(&seekdb_sirius_owner_execute_checkpoint_v1);
 using PinCheckpoint = decltype(&seekdb_sirius_owner_pin_checkpoint_v1);
 
 struct OwnerLibrary {
   const SiriusOwnerApi *api;
-  ExecuteCheckpoint execute_checkpoint;
   PinCheckpoint pin_checkpoint;
 };
 
@@ -426,19 +424,17 @@ const OwnerLibrary &owner_library() {
       const char *error = dlerror();
       throw std::runtime_error(error ? error : "Cannot load Sirius");
     }
-    auto entry = reinterpret_cast<decltype(&seekdb_sirius_owner_api_v4)>(
-        dlsym(library, "seekdb_sirius_owner_api_v4"));
+    auto entry = reinterpret_cast<decltype(&seekdb_sirius_owner_api_v5)>(
+        dlsym(library, "seekdb_sirius_owner_api_v5"));
     const auto *loaded = entry ? entry() : nullptr;
-    if (!loaded || loaded->version != 4 || !loaded->execute) {
+    if (!loaded || loaded->version != 5 || !loaded->execute) {
       dlclose(library);
-      throw std::runtime_error("Sirius library does not provide the seekdb owner API v4");
+      throw std::runtime_error("Sirius library does not provide the seekdb owner API v5");
     }
-    auto execute_checkpoint = reinterpret_cast<ExecuteCheckpoint>(
-        dlsym(library, "seekdb_sirius_owner_execute_checkpoint_v1"));
     auto pin_checkpoint = reinterpret_cast<PinCheckpoint>(
         dlsym(library, "seekdb_sirius_owner_pin_checkpoint_v1"));
     // Result and query context destructors can use the loaded library until shutdown.
-    return OwnerLibrary{loaded, execute_checkpoint, pin_checkpoint};
+    return OwnerLibrary{loaded, pin_checkpoint};
   }();
   return owner;
 #else
@@ -486,29 +482,55 @@ struct CheckpointInputs {
 };
 
 struct SourceState {
-  ObExecContext &ctx;
-  const std::vector<InputTable> &tables;
-  SCN checkpoint;
-  int status = OB_SUCCESS;
-  std::vector<std::unique_ptr<InputCursor>> cursors;
-  std::array<bool, max_substrait_scans> opened{};
-  uint32_t batch_rows = max_batch_rows;
+  SourceState(ObExecContext &ctx, const std::vector<InputTable> &tables, const SCN &checkpoint,
+              const SiriusOwnerRequest &declaration)
+      : request(declaration), ctx(ctx), tables(tables), checkpoint(checkpoint), columns(tables.size()) {
+    inputs.reserve(tables.size());
+    for (size_t id = 0; id < tables.size(); ++id) {
+      const auto &fields = tables[id].fields;
+      auto &bindings = columns[id];
+      bindings.reserve(fields.size());
+      for (const auto &field : fields)
+        bindings.push_back({field.name.c_str(), field.format.c_str()});
+      inputs.push_back({id, bindings.data(), bindings.size()});
+    }
+    // After publishing a stream, retaining its cursor must not allocate.
+    cursors.reserve(tables.size());
+    request.inputs = inputs.data();
+    request.input_count = inputs.size();
+    request.source = this;
+    request.open_scan = open_scan;
+  }
 
   ~SourceState() {
     // Close nested SQL results in the reverse order they were opened.
     while (!cursors.empty()) cursors.pop_back();
   }
+
+  SiriusOwnerRequest request;
+  int status = OB_SUCCESS;
+
+private:
+  static int open_scan(void *source, uint64_t id, ArrowArrayStream *stream) noexcept;
+
+  ObExecContext &ctx;
+  const std::vector<InputTable> &tables;
+  SCN checkpoint;
+  std::vector<std::vector<SiriusOwnerColumn>> columns;
+  std::vector<SiriusOwnerInput> inputs;
+  std::vector<std::unique_ptr<InputCursor>> cursors;
+  std::array<bool, max_substrait_scans> opened{};
 };
 
-int open_scan(void *source, uint64_t id, ArrowArrayStream *stream) noexcept {
+int SourceState::open_scan(void *source, uint64_t id, ArrowArrayStream *stream) noexcept {
   auto &state = *static_cast<SourceState *>(source);
   try {
     state.status = THIS_WORKER.check_status();
     if (state.status != OB_SUCCESS) return state.status;
     if (!stream || stream->release || id >= state.tables.size() || state.opened[id])
       return state.status = OB_INVALID_ARGUMENT;
-    auto cursor = std::make_unique<InputCursor>();
-    cursor->batch_rows = state.batch_rows;
+    auto cursor = std::make_unique<InputCursor>(
+        static_cast<uint32_t>(state.request.max_batch_rows));
     state.status = open_input(state.ctx, state.tables[id], *cursor, state.status, *stream, state.checkpoint);
     if (state.status != OB_SUCCESS) return state.status;
     state.cursors.push_back(std::move(cursor));
@@ -525,17 +547,13 @@ int open_scan(void *source, uint64_t id, ArrowArrayStream *stream) noexcept {
 }
 
 int run_source(ObExecContext &ctx, const std::vector<InputTable> &tables, const SCN &checkpoint,
-               const SiriusOwnerApi &api, SiriusOwnerRequest &request,
-               ArrowArrayStream &output, char *error, size_t capacity,
-               ExecuteCheckpoint execute_checkpoint = nullptr) {
-  SourceState source{ctx, tables, checkpoint, OB_SUCCESS, {}};
-  // After publishing a stream, retaining its cursor must not allocate.
-  source.cursors.reserve(tables.size());
-  request.source = &source;
-  request.open_scan = open_scan;
-  const int result = execute_checkpoint
-      ? execute_checkpoint(&request, CheckpointInputs(tables).identities.data(), &output, error, capacity)
-      : api.execute(&request, &output, error, capacity);
+               const SiriusOwnerApi &api, const SiriusOwnerRequest &request,
+               ArrowArrayStream &output, char *error, size_t capacity) {
+  SourceState source(ctx, tables, checkpoint, request);
+  std::optional<CheckpointInputs> checkpoints;
+  if (checkpoint.is_valid_and_not_min()) checkpoints.emplace(tables);
+  const int result = api.execute(&source.request, checkpoints ? checkpoints->identities.data() : nullptr,
+                                 &output, error, capacity);
   if (result != 0) {
     if (source.status != OB_SUCCESS) return source.status;
     const int status = THIS_WORKER.check_status();
@@ -544,12 +562,9 @@ int run_source(ObExecContext &ctx, const std::vector<InputTable> &tables, const 
   return THIS_WORKER.check_status();
 }
 
-int execute_with_inputs(ObExecContext &ctx, const std::vector<InputTable> &tables,
-                        const SCN &checkpoint, const SiriusOwnerApi &api, SiriusOwnerRequest &request,
+int execute_live_inputs(ObExecContext &ctx, const std::vector<InputTable> &tables,
+                        const SiriusOwnerApi &api, const SiriusOwnerRequest &request,
                         ArrowArrayStream &output, char *error, size_t capacity) {
-  if (checkpoint.is_valid_and_not_min()) {
-    return run_source(ctx, tables, checkpoint, api, request, output, error, capacity);
-  }
   int ret = OB_SUCCESS;
   sqlclient::ObISQLConnectionGuard connection;
   if (OB_FAIL(query::ObInnerSQLConnectionAccess::create_connection_with_external_session(
@@ -574,7 +589,7 @@ int execute_with_inputs(ObExecContext &ctx, const std::vector<InputTable> &table
       }
     } restore{*inner, saved, saved_connection, input_snapshot, ret};
     input_snapshot = &ctx.get_das_ctx().get_snapshot();
-    ret = run_source(ctx, tables, checkpoint, api, request, output, error, capacity);
+    ret = run_source(ctx, tables, SCN{}, api, request, output, error, capacity);
   }
   return ret;
 }
@@ -653,9 +668,8 @@ int decode_result_cell(const arrow::ResultFormat &format, const ArrowArray &colu
 }
 } // namespace
 
-bool sirius_arrow_pin_enabled() {
-  const char *value = std::getenv("SEEKDB_SIRIUS_ARROW_PIN");
-  return value && std::string_view(value) == "1";
+bool sirius_checkpoint_configured() {
+  return std::getenv("SEEKDB_SIRIUS_CHECKPOINT_SCN") != nullptr;
 }
 
 int pin_sirius_table(ObExecContext &ctx, const ObString &table_name, const ObString &columns) {
@@ -713,18 +727,11 @@ int pin_sirius_table(ObExecContext &ctx, const ObString &table_name, const ObStr
     if (!owner.pin_checkpoint) throw std::runtime_error("Sirius library does not provide the Arrow checkpoint pin API");
     const auto snapshot = std::to_string(checkpoint.get_val_for_sql());
     const CheckpointInputs checkpoint_inputs(tables);
-    std::vector<SiriusOwnerColumn> fields;
-    fields.reserve(table.fields.size());
-    for (const auto &field : table.fields)
-      fields.push_back({field.name.c_str(), field.format.c_str()});
-    const SiriusOwnerInput input{0, fields.data(), fields.size()};
-    SourceState source{ctx, tables, checkpoint, OB_SUCCESS, {}};
-    source.batch_rows = checkpoint_pin_batch_rows;
-    source.cursors.reserve(1);
-    const SiriusOwnerRequest request{nullptr, 0, &input, 1, snapshot.c_str(), 0,
-        checkpoint_pin_batch_rows, max_batch_size, &source, open_scan};
+    const SiriusOwnerRequest request{nullptr, 0, nullptr, 0, snapshot.c_str(), 0,
+        checkpoint_pin_batch_rows, max_batch_size, nullptr, nullptr};
+    SourceState source(ctx, tables, checkpoint, request);
     char error[1024]{};
-    if (owner.pin_checkpoint(&request, checkpoint_inputs.identities.data(), error, sizeof(error)) != 0) {
+    if (owner.pin_checkpoint(&source.request, checkpoint_inputs.identities.data(), error, sizeof(error)) != 0) {
       if (source.status != OB_SUCCESS) return source.status;
       LOG_USER_ERROR(OB_NOT_SUPPORTED, error);
       return OB_NOT_SUPPORTED;
@@ -777,32 +784,21 @@ int SiriusQueryResult::open(ObExecContext &ctx) {
     }
     std::vector<InputTable> tables;
     tables.reserve(native_plan->scan_count);
-    std::vector<std::vector<SiriusOwnerColumn>> column_storage(native_plan->scan_count);
-    std::vector<SiriusOwnerInput> inputs;
-    inputs.reserve(native_plan->scan_count);
-    for (size_t id = 0; id < native_plan->scan_count; ++id) {
-      const auto &table = tables.emplace_back(input_table(result_, native_plan->scans[id]));
-      auto &columns = column_storage[id];
-      columns.reserve(table.fields.size());
-      for (const auto &field : table.fields)
-        columns.push_back({field.name.c_str(), field.format.c_str()});
-      inputs.push_back({id, columns.data(), columns.size()});
-    }
+    for (size_t id = 0; id < native_plan->scan_count; ++id)
+      tables.push_back(input_table(result_, native_plan->scans[id]));
     const auto *fields = result_.get_field_columns();
     if (!fields || fields->count() < 1 || fields->count() > 1024) return OB_NOT_SUPPORTED;
     const auto &read_view = ctx.get_das_ctx().get_snapshot();
-    const bool arrow_pin = sirius_arrow_pin_enabled();
     const auto checkpoint = configured_checkpoint(read_view.version());
-    if (checkpoint.is_valid_and_not_min()) {
+    const bool has_checkpoint = checkpoint.is_valid_and_not_min();
+    if (has_checkpoint) {
       for (size_t id = 0; id < tables.size(); ++id) {
         if (native_plan->scans[id].has_snapshot_query)
           throw std::invalid_argument("Sirius checkpoint scan reads the configured SCN; omit AS OF SNAPSHOT");
         validate_checkpoint_table(tables[id]);
       }
     }
-    if (arrow_pin && !checkpoint.is_valid_and_not_min())
-      throw std::invalid_argument("Sirius pin requires SEEKDB_SIRIUS_CHECKPOINT_SCN");
-    const auto snapshot = checkpoint.is_valid_and_not_min()
+    const auto snapshot = has_checkpoint
         ? std::to_string(checkpoint.get_val_for_sql())
         : std::to_string(read_view.version().get_val_for_tx()) + ":" +
           std::to_string(read_view.tx_id().get_id()) + ":" +
@@ -816,19 +812,17 @@ int SiriusQueryResult::open(ObExecContext &ctx) {
     if (!row_.cells_) return OB_ALLOCATE_MEMORY_FAILED;
     for (int64_t i = 0; i < row_.count_; ++i) new(row_.cells_ + i) ObObj();
 
-    SiriusOwnerRequest request{
-        substrait.data(), substrait.size(), inputs.data(), inputs.size(),
+    const SiriusOwnerRequest request{
+        substrait.data(), substrait.size(), nullptr, 0,
         snapshot.c_str(), static_cast<size_t>(fields->count()), max_batch_rows, max_batch_size,
         nullptr, nullptr};
     char error[1024]{};
     const auto &owner = owner_library();
-    if (arrow_pin) {
-      if (!owner.execute_checkpoint)
-        throw std::runtime_error("Sirius library does not provide the Arrow checkpoint pin API");
+    if (has_checkpoint) {
       ret = run_source(ctx, tables, checkpoint, *owner.api, request, output_.stream(),
-                       error, sizeof(error), owner.execute_checkpoint);
+                       error, sizeof(error));
     } else {
-      ret = execute_with_inputs(ctx, tables, checkpoint, *owner.api, request,
+      ret = execute_live_inputs(ctx, tables, *owner.api, request,
                                 output_.stream(), error, sizeof(error));
     }
     if (OB_FAIL(ret)) {

@@ -60,9 +60,7 @@ struct SiriusBinaryColumn {
   std::string validity, offsets, values;
   unsigned width;
   bool variable;
-  explicit SiriusBinaryColumn(unsigned w, bool v) : width(w), variable(v) { reset(); }
-  void reset() {
-    validity.clear(); offsets.clear(); values.clear();
+  explicit SiriusBinaryColumn(unsigned w) : width(w), variable(w == 0) {
     if (variable) append_little_endian(offsets, 0, 4);
   }
   void mark(size_t row, bool valid) {

@@ -69,16 +69,6 @@ TEST(ArrowScanReader, ZeroRowBatchIsNotEof) {
   ASSERT_NE(nullptr, a.release); EXPECT_EQ(0, a.length); a.release(&a);
   ASSERT_EQ(0, s.value.get_next(&s.value, &a)); EXPECT_EQ(nullptr, a.release);
 }
-TEST(ArrowScanReader, CancellationNeverReadsAgain) {
-  Stream s; int reads = 0;
-  auto reader = std::make_unique<arrow::Reader>(std::vector<arrow::Field>{{"x", "l"}},
-      arrow::Limits{}, [&](arrow::Batch &b) { ++reads; b = integer_batch(); return true; });
-  auto *control = reader.get(); arrow::Reader::export_stream(std::move(reader), s.value);
-  std::thread cancel([&] { control->cancel(); }); cancel.join();
-  ArrowArray a{};
-  EXPECT_EQ(ECANCELED, s.value.get_next(&s.value, &a)); EXPECT_EQ(nullptr, a.release);
-  EXPECT_EQ(ECANCELED, s.value.get_next(&s.value, &a)); EXPECT_EQ(0, reads);
-}
 TEST(ArrowScanReader, SourceFailureIsSticky) {
   Stream s; int reads = 0;
   open(s, [&](arrow::Batch &) -> bool { ++reads; throw std::runtime_error("snapshot expired"); });

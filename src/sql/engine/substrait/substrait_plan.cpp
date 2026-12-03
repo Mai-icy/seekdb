@@ -367,8 +367,6 @@ std::string serialize(const ::substrait::Plan &plan)
 
 class PlanExporter {
 public:
-  explicit PlanExporter(std::string_view input_prefix) : input_prefix_(input_prefix) {}
-
   const SubstraitPlan *build(ObLogPlan &plan, ObIAllocator &allocator)
   {
     if (!plan.get_plan_root()) throw std::runtime_error("Empty Substrait plan");
@@ -891,11 +889,7 @@ private:
       include_range_columns(scan.get_range_conditions().at(i), scan.get_table_id(), input.columns);
 
     auto *read = input.node.mutable_read();
-    const auto table_name = table->get_table_name_str();
-    const auto name = input_prefix_.empty()
-        ? std::string(table_name.ptr(), table_name.length())
-        : std::string(input_prefix_) + std::to_string(id);
-    read->mutable_named_table()->add_names(name);
+    read->mutable_named_table()->add_names("sirius_stream_" + std::to_string(id));
     auto *schema = read->mutable_base_schema();
     schema->mutable_struct_()->set_nullability(Type::NULLABILITY_REQUIRED);
     for (const auto *expr : input.columns) {
@@ -1164,7 +1158,6 @@ private:
     return input;
   }
 
-  const std::string_view input_prefix_;
   ::substrait::Plan plan_;
   std::map<std::string_view, uint32_t> functions_;
   std::map<std::string_view, uint32_t> urns_;
@@ -1311,10 +1304,9 @@ void bind_parameters(google::protobuf::Message &message, const ParamStore &param
 
 } // namespace
 
-const SubstraitPlan *export_substrait_plan(ObLogPlan &plan, ObIAllocator &allocator,
-                                          std::string_view input_prefix)
+const SubstraitPlan *export_substrait_plan(ObLogPlan &plan, ObIAllocator &allocator)
 {
-  return PlanExporter(input_prefix).build(plan, allocator);
+  return PlanExporter().build(plan, allocator);
 }
 
 std::string bind_substrait_plan(const SubstraitPlan &plan, const ParamStore &parameters)

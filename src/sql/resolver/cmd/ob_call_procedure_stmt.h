@@ -154,7 +154,7 @@ public:
   ObString columns_;
 };
 
-bool sirius_arrow_pin_enabled();
+bool sirius_checkpoint_configured();
 int pin_sirius_table(ObExecContext &ctx, const ObString &table, const ObString &columns);
 
 class ObCallProcedureStmt : public ObCMDStmt

@@ -76,7 +76,6 @@ public:
   }
   Reader(const Reader &) = delete;
   Reader &operator=(const Reader &) = delete;
-  void cancel() noexcept { cancelled_.store(true); }
   // Ownership of the reader moves into the stream. This ABI is in-process only.
   static void export_stream(std::unique_ptr<Reader> reader, ArrowArrayStream &out) {
     if (!reader) throw std::invalid_argument("Null Arrow reader");
@@ -193,13 +192,11 @@ private:
     *out = {};
     auto &r = self(s);
     if (r.failure_) return r.failure_;
-    if (r.cancelled_.load()) return r.failure(ECANCELED, "Arrow input cancelled");
     if (r.outstanding_->load()) return EAGAIN;
     if (r.eof_) return 0;
     try {
       auto owner = std::make_unique<BatchOwner>();
       const bool available = r.next_(owner->storage->batch);
-      if (r.cancelled_.load()) return r.failure(ECANCELED, "Arrow input cancelled");
       if (!available) { r.eof_ = true; return 0; }
       r.validate(owner->storage->batch);
       const auto n = r.fields_.size();
@@ -239,7 +236,6 @@ private:
   Limits limits_;
   Next next_;
   std::shared_ptr<std::atomic<bool>> outstanding_ = std::make_shared<std::atomic<bool>>(false);
-  std::atomic<bool> cancelled_{false};
   bool eof_ = false;
   int failure_ = 0;
   char error_[512]{};

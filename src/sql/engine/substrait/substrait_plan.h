@@ -17,7 +17,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
-#include <string_view>
 
 namespace oceanbase::sql {
 class ObLogPlan;
@@ -42,8 +41,7 @@ struct SubstraitPlan {
   bool needs_binding;
 };
 
-// With a prefix, each read names its input using the scan's zero-based index.
-const SubstraitPlan *export_substrait_plan(ObLogPlan &plan, common::ObIAllocator &allocator,
-                                          std::string_view input_prefix = {});
+// Each read names its input using the scan's zero-based index.
+const SubstraitPlan *export_substrait_plan(ObLogPlan &plan, common::ObIAllocator &allocator);
 std::string bind_substrait_plan(const SubstraitPlan &plan, const common::ParamStore &parameters);
 } // namespace oceanbase::sql

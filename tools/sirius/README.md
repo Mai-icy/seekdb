@@ -9,7 +9,7 @@ pulls the projected columns through a nested SQL cursor using the original
 snapshot. Sirius copies each bounded batch into its accounted buffers and sends
 work to its GPU workers. The SQL worker fetches the materialized result through
 the original MySQL connection. The owner API returns an Arrow stream, which
-seekdb converts to SQL rows in batches. Rebuild both components for v4.
+seekdb converts to SQL rows in batches. Rebuild both components for v5.
 
 The SQL worker binds each scan occurrence separately, including aliases in a
 self join. Sources can contain signed integers, floats, dates, decimal values
@@ -24,7 +24,7 @@ Build seekdb with `python3 build.py init` and
 `feat/seekdb-arrow-owner-in-tree` branch on Linux with
 `SIRIUS_BUILD_SHARED=ON` and build the `sirius_shared` target. The connector
 is part of that Sirius build. Its installed
-`sirius-c/context/seekdb_owner.h` defines the C ABI v4 used by seekdb. The checked-in
+`sirius-c/context/seekdb_owner.h` defines the C ABI v5 used by seekdb. The checked-in
 `sirius_owner_api.h` contains the matching declaration for standalone seekdb
 builds.
 
@@ -66,10 +66,11 @@ ctest --test-dir build/sirius-reader --output-on-failure
 
 ### Arrow checkpoint pin
 
-Set `SEEKDB_SIRIUS_ARROW_PIN=1` along with
-`SEEKDB_SIRIUS_CHECKPOINT_SCN` and rebuild both components. An administrator
-with the `SUPER` privilege can load the selected columns of a table in the
-current database.
+When `SEEKDB_SIRIUS_CHECKPOINT_SCN` is configured, an administrator with the
+`SUPER` privilege can load the selected columns of a table in the current
+database. Live and checkpoint queries share the owner API's `execute` entry point.
+Checkpoint queries supply the input identities used to find pins and scan
+storage for inputs that the cache cannot serve.
 
 ```sql
 CALL sirius_pin_table('lineitem',

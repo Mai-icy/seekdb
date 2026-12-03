@@ -38,7 +38,7 @@ bool is_sirius_pin_call(const ParseNode *name)
       && name->children_[2] && name->children_[2]->type_ == T_IDENT
       && ObString(name->children_[2]->str_len_, name->children_[2]->str_value_)
              .case_compare("sirius_pin_table") == 0
-      && sirius_arrow_pin_enabled();
+      && sirius_checkpoint_configured();
 }
 
 bool literal_arg(const ParseNode *node)
