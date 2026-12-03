@@ -1,0 +1,53 @@
+tools/sirius/README.md
+  s_f1dc34816960f8::t_db9ecf073b7fa8 49-59,66-85
+  s_f1dc34816960f8::t_3ac955d9a30d77 90
+  s_5306ba4fd7e799::t_0f97633ad67207 11-12,14-18,27,47-48,86-89
+src/sql/engine/sirius/sirius_query_result.cpp
+  s_f1dc34816960f8::t_3ac955d9a30d77 99,441,681-701,800
+  s_f1dc34816960f8::t_c5447b1b18f68c 8,396,429-430,432,434,461,474,476,482,486-487,581-653,663-664,667,671,677,839,844,847,860,864,866-867,869,871-882
+  s_5306ba4fd7e799::t_18b10b7a8843e7 30,83,301,303,381-385,449,451-452,473,491,495,511-512,527-528,531-535,540-544,665,718,801-802,805-810
+  s_f1dc34816960f8::t_db9ecf073b7fa8 16-22,31,122-245,250,259,268-269,297-300,308,312-313,321-341,352,363,367,386-392,548-552,577,721-740,767,794-799,803-804,825-833
+  s_5306ba4fd7e799::t_135bc4a8ba22dc 118,120-121,251,256,409-418,420,436-439,443,450,453-460,462-472,475,477-481,483-485,529-530,536-539,545-546,656-662,666,668-670,672-676,678-680,702-717,719-720,824,834-835,868,884,890
+src/sql/engine/sirius/arrow_result_reader.h
+  s_f1dc34816960f8::t_df5ee434f6d0b2 1-155
+src/sql/engine/sirius/sirius_query_result.h
+  s_f1dc34816960f8::t_c5447b1b18f68c 5,21,27
+src/share/statement/ob_stmt_type.h
+  s_5306ba4fd7e799::t_2a777e99f46ec2 196-197
+src/sql/engine/sirius/sirius_owner_api.h
+  s_f1dc34816960f8::t_ad3242a24d7cf6 56-69,72-79
+src/sql/engine/substrait/substrait_plan.cpp
+  s_f1dc34816960f8::t_f1068e4fed8a3e 357,396,876-879
+src/sql/engine/substrait/substrait_plan.h
+  s_f1dc34816960f8::t_f2d9da6ac666d8 32
+src/sql/executor/ob_cmd_executor.cpp
+  s_5306ba4fd7e799::t_b1674fa195e567 467-471
+src/sql/resolver/cmd/ob_call_procedure_resolver.cpp
+  s_5306ba4fd7e799::t_38649961677821 34-48,329-346
+src/sql/resolver/cmd/ob_call_procedure_stmt.h
+  s_5306ba4fd7e799::t_315acde4186f1d 149-159
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "08cdca3890ed02f791a8d41500f2339bc4f1fb4b",
+  "prompts": {},
+  "sessions": {
+    "s_5306ba4fd7e799": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21698-92ef-75e1-b8ab-000d50d2b716",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    },
+    "s_f1dc34816960f8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a210c3-0e20-75b1-b60a-d77a0a9117d6",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}
