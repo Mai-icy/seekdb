@@ -1,0 +1,35 @@
+src/sql/engine/sirius/sirius_binary_column.h
+  s_5306ba4fd7e799::t_c199631a00ddb1 63
+src/sql/engine/sirius/sirius_owner_api.h
+  s_5306ba4fd7e799::t_c48db87395d81f 25,57,60-61,65
+src/sql/engine/sirius/sirius_query_result.cpp
+  s_5306ba4fd7e799::t_0e3236666d99e8 40,249,253,266,427-428,430,432,437,485-503,509-522,525,532-533,550-556,565-566,592,671-672,730-732,734,787-788,793-794,801,815-816,821,823,825
+src/sql/engine/substrait/substrait_plan.cpp
+  s_5306ba4fd7e799::t_1ceccd570e468a 892,1307,1309
+src/sql/engine/substrait/substrait_plan.h
+  s_5306ba4fd7e799::t_e4270b612ba1ed 44-45
+src/sql/ob_sql.cpp
+  s_5306ba4fd7e799::t_11200ab0cfc222 2329
+src/sql/resolver/cmd/ob_call_procedure_resolver.cpp
+  s_5306ba4fd7e799::t_852b8d52eb2819 41
+src/sql/resolver/cmd/ob_call_procedure_stmt.h
+  s_5306ba4fd7e799::t_089445638bbe24 157
+tools/sirius/README.md
+  s_5306ba4fd7e799::t_d1508c8804ddca 12,27,69-73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "1d070282b66d0a0c912ebd76ffd14446f3296260",
+  "prompts": {},
+  "sessions": {
+    "s_5306ba4fd7e799": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21698-92ef-75e1-b8ab-000d50d2b716",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}
