@@ -1,0 +1,46 @@
+rust/sql/src/rows.rs
+  s_d42133dcdf709c::t_e3f8726d280737 582-588,591,594,599
+  s_d42133dcdf709c::t_8304bdb949a016 589-590,592-593,595-598,626
+rust/catalog/src/relation.rs
+  s_d42133dcdf709c::t_e3f8726d280737 46,185,193-198,269,324-328,421
+rust/catalog/src/races.rs
+  s_d42133dcdf709c::t_cb2231da0ddb0b 125-152
+  s_d42133dcdf709c::t_dddf5e15feaf2f 124
+rust/optimizer/src/join.rs
+  s_d42133dcdf709c::t_b926ea1b701a42 126-131,138-139,153-156,158-161,169-172
+  s_d42133dcdf709c::t_e6c22a143e46a2 1-125,132-137,140-152,157,162-168,173-175
+rust/codegen/src/access.rs
+  s_d42133dcdf709c::t_815a718f1fba73 28-29,82-87,91-95,97-134,137,139-145,147-155,157-161,164,166-202,399-426
+rust/codegen/src/lib.rs
+  s_d42133dcdf709c::t_625d8bdea92353 22
+rust/codegen/src/query.rs
+  s_d42133dcdf709c::t_d5da21d5a4d86f 59-64,70-71,413
+rust/optimizer/src/lib.rs
+  s_d42133dcdf709c::t_e940440cebbae2 18-19
+rust/optimizer/src/pipeline.rs
+  s_d42133dcdf709c::t_95e2ef7bc7aa8c 1-132
+rust/sql/src/select.rs
+  s_d42133dcdf709c::t_3396ec0281b878 97-99,538-555
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "b0e3c5fbcf75f93ecaab9aecb8e32392f14726ac",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_b926ea1b701a42": 1,
+    "t_cb2231da0ddb0b": 1,
+    "t_e3f8726d280737": 1,
+    "t_e6c22a143e46a2": 1
+  }
+}
