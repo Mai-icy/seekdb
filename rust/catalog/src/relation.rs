@@ -28,9 +28,9 @@ pub struct Index {
     pub predicate: Option<Box<query::Expr>>,
     pub parts: Vec<crate::IndexPart>,
     pub oid: Oid,
-    /// Bootstrap indexes use the record codec's physical key format.
-    /// User index encoding is derived from the current row layout.
-    pub catalog_encoding: Option<IndexEncoding>,
+    /// Bootstrap indexes have no compiled parts. Keep their record codec
+    /// and key arity together so prefix probes retain the correct cardinality.
+    pub catalog_encoding: Option<(IndexEncoding, usize)>,
     pub tablet: TabletId,
     pub column: u64,
     pub name: Vec<u8>,
@@ -239,15 +239,18 @@ impl Table {
         let mut indexes = Vec::with_capacity(self.indexes.len());
         let mut targets = Vec::with_capacity(self.indexes.len());
         for index in self.indexes {
-            let (encoding, parts) = if let Some(encoding) = index.catalog_encoding {
-                (encoding, Vec::new())
+            let (encoding, parts, key_count) = if let Some((encoding, count)) = index.catalog_encoding {
+                (encoding, Vec::new(), count)
             } else if index.parts.is_empty() {
-                codec.column_key(index.column).map_err(|_| Error::InvalidCatalog)?
+                let (encoding, parts) = codec.column_key(index.column).map_err(|_| Error::InvalidCatalog)?;
+                (encoding, parts, 1)
             } else {
-                (IndexEncoding::Tuple, crate::compile_parts(&index.parts, self.compiler, &codec)?)
+                let count = crate::IndexPart::key_count(&index.parts);
+                let parts = crate::compile_parts(&index.parts, self.compiler, &codec)?;
+                (IndexEncoding::Tuple, parts, count)
             };
             indexes.push(IndexDescriptor {
-                unique_column: index.unique && parts.len() <= 1,
+                unique_column: index.unique && key_count == 1,
                 encoding,
                 exclusion: index.exclusion,
                 partial: index.predicate.is_some(),
