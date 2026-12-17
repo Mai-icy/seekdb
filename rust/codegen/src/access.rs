@@ -48,8 +48,17 @@ pub(super) fn read_access<I, E>(
     policy: IndexPolicy,
     find_index: impl FnOnce(u64) -> Result<Option<(I, IndexSearch)>, E>,
 ) -> Result<Option<AccessStrategy<I>>, E> {
-    let base = primary_access(filter, base_key);
-    if !matches!(base, PrimaryKeySelection::Full) && matches!(policy, IndexPolicy::Automatic) {
+    let base = read_primary(filter, base_key);
+    // A half-open key space can still cover the entire table. Let an
+    // equality probe compete with it, but keep the primary point fast path.
+    let prefer_base = match &base {
+        PrimaryKeySelection::Full => false,
+        PrimaryKeySelection::Range { lower: PrimaryKeyOperand::Signed(i64::MIN), .. }
+        | PrimaryKeySelection::Range { upper: PrimaryKeyOperand::Signed(i64::MAX), .. } =>
+            !filter.iter().any(|p| matches!(p, Predicate::Compare { operator: Comparison::Eq, .. })),
+        _ => true,
+    };
+    if prefer_base && matches!(policy, IndexPolicy::Automatic) {
         return Ok(Some(AccessStrategy::Base(base)));
     }
     if let Some(key) = base_key {
@@ -62,6 +71,45 @@ pub(super) fn read_access<I, E>(
         IndexPolicy::ExcludePrimary => Some(AccessStrategy::Base(PrimaryKeySelection::Full)),
         IndexPolicy::Automatic | IndexPolicy::AllowPrimary => Some(AccessStrategy::Base(base)),
     })
+}
+
+/// Fold only literal integer arithmetic in search predicates. Use the bound
+/// operation (which can differ from its SQL spelling) and the executor's
+/// overflow rules. Failed evaluations must remain at their original site.
+pub(super) fn fold_integer_keys(filters: &mut [Predicate]) {
+    fn constant(expr: &Expr) -> bool {
+        use sql_types::postgres::routines::{Arithmetic, Implementation};
+        match expr {
+            Expr::SignedInteger { .. } => true,
+            Expr::Negate(input) => constant(input),
+            Expr::Arithmetic(op) => matches!(op.operator, query::ArithmeticOperator::Add
+                | query::ArithmeticOperator::Subtract | query::ArithmeticOperator::Multiply)
+                && constant(&op.left) && constant(&op.right),
+            Expr::Call { function, operands, .. } => matches!(function.implementation(),
+                Some(Implementation::Arithmetic(Arithmetic::Add | Arithmetic::Subtract | Arithmetic::Multiply)))
+                && operands.iter().all(constant),
+            _ => false,
+        }
+    }
+    for predicate in filters {
+        let Predicate::Compare { left, right, comparison_type: query::ComparisonType::Value, .. } = predicate else { continue };
+        let expr = match (left, right) {
+            (Expr::Column(_), value) | (value, Expr::Column(_)) => value,
+            _ => continue,
+        };
+        if matches!(expr, Expr::SignedInteger { .. }) || !constant(expr)
+            || !expr.try_return_type().is_some_and(|t| t.is_signed_integer()) {
+            continue;
+        }
+        let Ok(program) = crate::row_expression(expr, &[]) else { continue };
+        let Ok(result) = program.evaluate(&[]) else { continue };
+        let Ok(Some(value)) = result.as_i64() else { continue };
+        let precision = value.unsigned_abs().checked_ilog10().unwrap_or(0) as i16 + 1;
+        let literal = Expr::SignedInteger { value, precision, length: precision + i16::from(value < 0) };
+        if expr.sql_type() == literal.sql_type() {
+            *expr = literal;
+        }
+    }
 }
 
 fn equalities(filter: &[Predicate], id: u64) -> impl Iterator<Item = (&Var, &Expr)> {
@@ -137,33 +185,25 @@ pub(super) fn index_search_key(
     if !use_range {
         return None;
     }
-    let column = |expr: &Expr| matches!(expr, Expr::Column(ColumnRef::Column(var))
-        if var.catalog_id() == Some(query::CatalogColumnId(column_id)));
-    let mut lower = i64::MIN;
-    let mut upper = i64::MAX;
-    let mut found = false;
-    for predicate in filter {
-        let Predicate::Compare { operator, left, right, .. } = predicate else { continue };
-        let (literal, reversed) = if column(left) {
-            (right, false)
-        } else if column(right) {
-            (left, true)
-        } else {
-            continue;
-        };
-        let Some(PrimaryKeyOperand::Signed(value)) = key_operand(literal) else { continue };
-        match (operator, reversed) {
-            (Comparison::Gt, false) | (Comparison::Lt, true) => lower = lower.max(value.saturating_add(1)),
-            (Comparison::Ge, false) | (Comparison::Le, true) => lower = lower.max(value),
-            (Comparison::Lt, false) | (Comparison::Gt, true) => upper = upper.min(value.saturating_sub(1)),
-            (Comparison::Le, false) | (Comparison::Ge, true) => upper = upper.min(value),
-            _ => continue,
-        }
-        found = true;
+    optimizer::access::signed_range(filter, column_id).map(|(lower, upper)| IndexSearch::SignedRange { lower, upper })
+}
+
+/// Collect literal bounds only for reads. Keep the write path and parameter
+/// resolution unchanged. Residual predicates still check the exact endpoints.
+pub(super) fn read_primary(filter: &[Predicate], key: Option<u64>) -> PrimaryKeySelection {
+    let base = primary_access(filter, key);
+    if matches!(base, PrimaryKeySelection::Point(_)
+        | PrimaryKeySelection::Range { lower: PrimaryKeyOperand::Parameter(_), .. }
+        | PrimaryKeySelection::Range { upper: PrimaryKeyOperand::Parameter(_), .. }) {
+        return base;
     }
-    // The executor rechecks the predicates, including strict bounds at
-    // either end of the signed key space.
-    found.then_some(IndexSearch::SignedRange { lower, upper })
+    match key.and_then(|id| optimizer::access::signed_range(filter, id)) {
+        Some((lower, upper)) => PrimaryKeySelection::Range {
+            lower: PrimaryKeyOperand::Signed(lower),
+            upper: PrimaryKeyOperand::Signed(upper),
+        },
+        None => base,
+    }
 }
 
 fn equality_key(filter: &[Predicate], column_id: u64) -> Option<ScalarValue> {

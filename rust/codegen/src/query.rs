@@ -173,6 +173,8 @@ fn join_inputs<C: PlanCatalog>(
         inputs.push((*right, kind, conditions));
         node = *left;
     }
+    let plain_inner = outer_slots.is_empty() && matches!(node, LogicalPlan::Scan { .. })
+        && inputs.iter().all(|(right, kind, _)| *kind == query::JoinKind::Inner && matches!(right, LogicalPlan::Scan { .. }));
     let (mut root, mut slots, mut origins) = if let LogicalPlan::FunctionScan { argument, ordinality } = node {
         let mut lower = Lowering::correlated(outer_slots.iter().map(Vec::as_slice).collect(), outer_slots.len());
         let function = lower.function_scan(&argument)?;
@@ -193,6 +195,13 @@ fn join_inputs<C: PlanCatalog>(
         // next probe. Never move WHERE into the nullable side's ON clause.
         let early: Vec<_> = filters.extract_if(.., |p| !anti && !nullable_prefix && access::prefix_filter(p, slots.len())).collect();
         if !early.is_empty() {
+            // Column IDs are table-local. Only this first prefix is guaranteed
+            // to refer exclusively to the driving table.
+            if plain_inner && slots.len() == 1 {
+                if let PhysicalNode::Scan { access: ScanAccess::Table(PrimaryScan::Serial(selection)), .. } = &mut root {
+                    *selection = access::read_primary(&early, origins[0].primary_key);
+                }
+            }
             let mut lowering = Lowering::join(slots.iter().map(Vec::as_slice).collect());
             let predicates = early.iter().map(|p| lowering.predicate(p)).collect::<Result<_, _>>()?;
             parameters.extend(lowering.parameter_types());
@@ -210,30 +219,43 @@ fn join_inputs<C: PlanCatalog>(
         // Never use a post-join filter to decide whether a left join matched.
         // Keep every original predicate as a residual check.
         let keys = conditions.iter().chain(filters.iter().filter(|_| !anti && !preserve_left && !nullable_prefix))
-            .filter(|_| left_nulls.is_none()).find_map(|p| access::join_keys(p, relation));
+            .filter(|_| left_nulls.is_none()).filter_map(|p| access::join_keys(p, relation))
+            .take(if plain_inner { usize::MAX } else { 1 });
         let mut lookup = None;
-        if let (Inner::Table(handle), Some((outer_keys, key))) = (&inner.source, keys) {
-            let outer_slots = outer_keys.iter().map(|outer_key| {
-                let pos = outer_key.relation.0;
-                let offset = slots[..pos].iter().map(Vec::len).sum::<usize>();
-                let index = match outer_key.identity {
-                    query::ColumnIdentity::Catalog(id) => slots[pos].iter().position(|n| *n == id.0),
-                    query::ColumnIdentity::Output(query::OutputOrdinal(i)) if i < slots[pos].len() => Some(i),
-                    _ => None,
-                }.ok_or(Unsupported)?;
-                Ok(InputSlot(offset + index))
-            }).collect::<Result<Vec<_>, Unsupported>>()?;
-            let ty=&outer_keys[0].column_type.sql_type;
-            if let ([slot], Some(primary)) = (outer_slots.as_slice(), inner.origin.primary_key) {
-                if primary == key && ty.is_integer() {
-                    probe = Some(*slot);
+        if let Inner::Table(handle) = &inner.source {
+            let mut candidates = Vec::new();
+            for (outer_keys, key) in keys {
+                let outer_slots = outer_keys.iter().map(|outer_key| {
+                    let pos = outer_key.relation.0;
+                    let offset = slots[..pos].iter().map(Vec::len).sum::<usize>();
+                    let index = match outer_key.identity {
+                        query::ColumnIdentity::Catalog(id) => slots[pos].iter().position(|n| *n == id.0),
+                        query::ColumnIdentity::Output(query::OutputOrdinal(i)) if i < slots[pos].len() => Some(i),
+                        _ => None,
+                    }.ok_or(Unsupported)?;
+                    Ok(InputSlot(offset + index))
+                }).collect::<Result<Vec<_>, Unsupported>>()?;
+                let ty = &outer_keys[0].column_type.sql_type;
+                if let [slot] = outer_slots.as_slice() {
+                    if inner.origin.primary_key == Some(key) && ty.is_integer() {
+                        probe = Some(*slot);
+                        break;
+                    }
+                    candidates.push((key, *slot));
                 }
-                index_probe = catalog.index(handle, primary, |_| true, |id, _| (id == key).then_some(*slot))?;
+                if lookup.is_none() && ty.is_signed_integer() {
+                    lookup = inner.slots.iter().position(|id| *id == key).map(|i| (outer_slots, InputSlot(i)));
+                }
             }
-            if index_probe.is_none() && probe.is_none()
-                && ty.is_signed_integer()
-            {
-                lookup = inner.slots.iter().position(|id| *id == key).map(|i| (outer_slots, InputSlot(i)));
+            if probe.is_none() && !candidates.is_empty() {
+                if let Some(primary) = inner.origin.primary_key {
+                    index_probe = catalog.index(handle, primary, |_| true, |id, _| {
+                        candidates.iter().find(|(key, _)| *key == id).map(|(_, slot)| *slot)
+                    })?;
+                }
+            }
+            if probe.is_some() || index_probe.is_some() {
+                lookup = None;
             }
         }
         let output = if anti {
@@ -378,6 +400,7 @@ fn generate_block<'sql, C: PlanCatalog>(
     }
     if let LogicalPlan::Filter { input, predicates } = node {
         spec.filter = predicates;
+        access::fold_integer_keys(&mut spec.filter);
         node = *input;
     }
     if !parent.is_empty() {

@@ -1005,7 +1005,20 @@ fn filtered_limit_and_cancelled_pull_release_the_live_cursor() {
         prepare_select(b"test", query, false, || Ok(LocalCatalog))
             .unwrap_or_else(|_| panic!("expected a physical plan"))
     };
-    let limited = compile(b"SELECT id FROM sample WHERE id BETWEEN 1 AND 100 AND id > 3 LIMIT 2");
+    // Tightening the scan starts at 4 and needs only two cursor advances.
+    let bounded = compile(b"SELECT id FROM sample WHERE id BETWEEN 1 AND 100 AND id > 3 LIMIT 2");
+    let reader = PointReader::default();
+    bounded.execute(&[], &reader, ExecContext::default(), scalar::EvalContext::default(), |mut batches| {
+        assert_eq!(batches.next_batch(NonZeroUsize::new(64).unwrap())?, Some(vec![
+            vec![ScalarValue::integer(4)], vec![ScalarValue::integer(5)],
+        ]));
+        Ok(())
+    }).unwrap();
+    assert_eq!(reader.advances.load(Ordering::Relaxed), 2);
+    assert_eq!(reader.closed.load(Ordering::Relaxed), 1);
+
+    // Keep exercising cancellation after rejecting rows in the residual filter.
+    let limited = compile(b"SELECT id FROM sample WHERE id BETWEEN 1 AND 100 AND id + 0 > 3 LIMIT 2");
     let reader = PointReader::default();
     limited.execute(&[], &reader, ExecContext::default(), scalar::EvalContext::default(), |mut batches| {
         assert_eq!(batches.next_batch(NonZeroUsize::new(64).unwrap())?, Some(vec![

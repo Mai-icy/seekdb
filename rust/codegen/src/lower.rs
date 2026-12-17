@@ -326,6 +326,14 @@ pub(super) fn project_query<'sql, T, I>(
     } else {
         None
     };
+    // Preserve evaluation of hidden ORDER BY expressions and parameter
+    // binding. Only the physical sort is redundant on a primary point read.
+    let singleton = matches!(&input, PhysicalNode::Scan {
+        access: ScanAccess::Table(PrimaryScan::Serial(executor::plan::PrimaryKeySelection::Point(_))), ..
+    });
+    if singleton && !query.distinct && group_keys.is_empty() && aggregates.is_empty() && window_plan.is_none() {
+        ordering = None;
+    }
     let mut root = input;
     if !filter.is_empty() {
         root = PhysicalNode::Filter { input: Box::new(root), predicates: filter };
