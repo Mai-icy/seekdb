@@ -56,11 +56,19 @@ pub struct ScanTable<T> {
     pub fulltext: bool,
 }
 
+pub struct JoinStats {
+    pub primary: u64,
+    pub rows: Option<f64>,
+    pub indexes: Vec<u64>,
+}
+
 pub trait PlanCatalog {
     type Table;
     type Index;
     type Error: From<Unsupported> + From<LoweringError>;
 
+    fn scan_rows(&self, table: &Self::Table) -> Result<Option<f64>, Self::Error>;
+    fn join_stats(&self, source: &RelationRef<'_>) -> Result<Option<JoinStats>, Self::Error>;
     fn take_table(
         &mut self,
         source: &RelationRef<'_>,
@@ -402,7 +410,7 @@ fn generate_block<'sql, C: PlanCatalog>(
     }
     if let LogicalPlan::Filter { input, predicates } = node {
         spec.filter = predicates;
-        access::fold_integer_keys(&mut spec.filter);
+        access::optimize_filters(&mut spec.filter);
         node = *input;
     }
     if !parent.is_empty() {

@@ -579,6 +579,24 @@ impl ReadCatalog for &Access<'_> {
         Ok(())
     }
 
+    fn indexed_columns(&self, table: &BindingId) -> error::Result<Vec<u64>> {
+        if table.is_virtual() { return Ok(Vec::new()); }
+        Ok(self.resolve(table)?.indexes().iter().filter(|i| !i.partial).map(|i| i.column).collect())
+    }
+
+    fn prefer_index(&self) -> bool {
+        self.settings.is_some_and(|(_, settings)| {
+            matches!(settings.get(variables::Key::EnableSeqscan), Some(variables::Value::Bool(false)))
+        })
+    }
+
+    fn estimated_rows(&self, table: &BindingId) -> error::Result<Option<f64>> {
+        if table.is_virtual() {
+            return Ok(None);
+        }
+        Ok(self.binding(table)?.leaves().map(|(_, leaf)| leaf.estimated_rows()).sum())
+    }
+
     fn require_base_storage(&mut self, _: &BindingId) -> error::Result<()> {
         Ok(())
     }
@@ -605,9 +623,7 @@ impl ReadCatalog for &Access<'_> {
         if relation.has_descendants() {
             return Ok(None);
         }
-        let prefer_index = self.settings.is_some_and(|(_, settings)| {
-            matches!(settings.get(variables::Key::EnableSeqscan), Some(variables::Value::Bool(false)))
-        });
+        let prefer_index = self.prefer_index();
         // Compare metadata only. The executor opens the chosen index.
         Ok(relation.indexes().iter()
             .filter(|i| !i.partial && allowed(&i.name))

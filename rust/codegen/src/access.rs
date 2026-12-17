@@ -25,6 +25,8 @@ use executor::plan::{PrimaryKeyOperand, PrimaryKeySelection};
 use query::{BoundParameter, ColumnRef, Comparison, Expr, Predicate, RelationIndex, Var};
 use values::ScalarValue;
 use optimizer::access::{IndexColumn, Rank};
+use optimizer::pipeline::{Phase, Pipeline, Rule};
+use std::sync::LazyLock;
 
 pub(super) enum AccessStrategy<I> {
     Base(PrimaryKeySelection),
@@ -77,42 +79,127 @@ pub(super) fn read_access<I, E>(
     })
 }
 
+pub(super) fn optimize_filters(filters: &mut [Predicate]) {
+    static PIPELINE: LazyLock<Pipeline> =
+        LazyLock::new(|| Pipeline::new(vec![&FoldIntegerKeys, &ColumnOnLeft]));
+    PIPELINE.run(filters);
+}
+
 /// Fold only literal integer arithmetic in search predicates. Use the bound
 /// operation (which can differ from its SQL spelling) and the executor's
 /// overflow rules. Failed evaluations must remain at their original site.
-pub(super) fn fold_integer_keys(filters: &mut [Predicate]) {
-    fn constant(expr: &Expr) -> bool {
-        use sql_types::postgres::routines::{Arithmetic, Implementation};
-        match expr {
-            Expr::SignedInteger { .. } => true,
-            Expr::Negate(input) => constant(input),
-            Expr::Arithmetic(op) => matches!(op.operator, query::ArithmeticOperator::Add
-                | query::ArithmeticOperator::Subtract | query::ArithmeticOperator::Multiply)
-                && constant(&op.left) && constant(&op.right),
-            Expr::Call { function, operands, .. } => matches!(function.implementation(),
-                Some(Implementation::Arithmetic(Arithmetic::Add | Arithmetic::Subtract | Arithmetic::Multiply)))
-                && operands.iter().all(constant),
-            _ => false,
-        }
+struct FoldIntegerKeys;
+
+impl Rule for FoldIntegerKeys {
+    fn order(&self) -> (Phase, u8) {
+        (Phase::Simplify, 0)
     }
-    for predicate in filters {
-        let Predicate::Compare { left, right, comparison_type: query::ComparisonType::Value, .. } = predicate else { continue };
+
+    fn apply(&self, predicate: &mut Predicate) -> bool {
+        fn constant(expr: &Expr) -> bool {
+            use sql_types::postgres::routines::{Arithmetic, Implementation};
+            match expr {
+                Expr::SignedInteger { .. } => true,
+                Expr::Negate(input) => constant(input),
+                Expr::Arithmetic(op) => {
+                    matches!(
+                        op.operator,
+                        query::ArithmeticOperator::Add
+                            | query::ArithmeticOperator::Subtract
+                            | query::ArithmeticOperator::Multiply
+                    ) && constant(&op.left)
+                        && constant(&op.right)
+                }
+                Expr::Call {
+                    function, operands, ..
+                } => {
+                    matches!(
+                        function.implementation(),
+                        Some(Implementation::Arithmetic(
+                            Arithmetic::Add | Arithmetic::Subtract | Arithmetic::Multiply
+                        ))
+                    ) && operands.iter().all(constant)
+                }
+                _ => false,
+            }
+        }
+        let Predicate::Compare {
+            left,
+            right,
+            comparison_type: query::ComparisonType::Value,
+            ..
+        } = predicate
+        else {
+            return false;
+        };
         let expr = match (left, right) {
             (Expr::Column(_), value) | (value, Expr::Column(_)) => value,
-            _ => continue,
+            _ => return false,
         };
-        if matches!(expr, Expr::SignedInteger { .. }) || !constant(expr)
-            || !expr.try_return_type().is_some_and(|t| t.is_signed_integer()) {
-            continue;
+        if matches!(expr, Expr::SignedInteger { .. })
+            || !constant(expr)
+            || !expr
+                .try_return_type()
+                .is_some_and(|t| t.is_signed_integer())
+        {
+            return false;
         }
-        let Ok(program) = crate::row_expression(expr, &[]) else { continue };
-        let Ok(result) = program.evaluate(&[]) else { continue };
-        let Ok(Some(value)) = result.as_i64() else { continue };
+        let Ok(program) = crate::row_expression(expr, &[]) else {
+            return false;
+        };
+        let Ok(result) = program.evaluate(&[]) else {
+            return false;
+        };
+        let Ok(Some(value)) = result.as_i64() else {
+            return false;
+        };
         let precision = value.unsigned_abs().checked_ilog10().unwrap_or(0) as i16 + 1;
-        let literal = Expr::SignedInteger { value, precision, length: precision + i16::from(value < 0) };
+        let literal = Expr::SignedInteger {
+            value,
+            precision,
+            length: precision + i16::from(value < 0),
+        };
         if expr.sql_type() == literal.sql_type() {
             *expr = literal;
+            return true;
         }
+        false
+    }
+}
+
+/// Only exchange an integer literal with a signed integer column. The resolved
+/// comparison determines direction, regardless of the operator's SQL spelling.
+struct ColumnOnLeft;
+
+impl Rule for ColumnOnLeft {
+    fn order(&self) -> (Phase, u8) {
+        (Phase::Normalize, 0)
+    }
+
+    fn apply(&self, predicate: &mut Predicate) -> bool {
+        let Predicate::Compare {
+            operator,
+            comparison_type: query::ComparisonType::Value,
+            left,
+            right,
+        } = predicate
+        else {
+            return false;
+        };
+        if !matches!(left, Expr::SignedInteger { .. })
+            || !matches!(right, Expr::Column(c) if c.descriptor().sql_type.is_signed_integer())
+        {
+            return false;
+        }
+        *operator = match *operator {
+            Comparison::Lt => Comparison::Gt,
+            Comparison::Le => Comparison::Ge,
+            Comparison::Gt => Comparison::Lt,
+            Comparison::Ge => Comparison::Le,
+            same @ (Comparison::Eq | Comparison::Ne | Comparison::NullSafeEq) => same,
+        };
+        std::mem::swap(left, right);
+        true
     }
 }
 
@@ -308,6 +395,34 @@ fn join_equality(condition: &Predicate, inner: RelationIndex) -> Option<(Var, u6
 mod tests {
     use super::*;
     use query::{Literal, LiteralForm, CatalogColumnId, ColumnIdentity, ComparisonType};
+
+    #[test]
+    fn folded_integer_comparisons_are_normalized_once() {
+        let column = Expr::Column(ColumnRef::Column(Var {
+            relation: RelationIndex(0),
+            identity: ColumnIdentity::Catalog(CatalogColumnId(1)),
+            column_type: sql_types::ColumnDesc::new(sql_types::Oid::INT4.sql_type(), true),
+            width: catalog_types::ColumnWidth::Default,
+            generated: false,
+        }));
+        let mut filters = [Predicate::Compare {
+            operator: Comparison::Lt,
+            comparison_type: ComparisonType::Value,
+            left: Expr::Negate(Box::new(Expr::SignedInteger {
+                value: 2,
+                precision: 1,
+                length: 1,
+            })),
+            right: column.clone(),
+        }];
+        optimize_filters(&mut filters);
+        assert!(matches!(&filters[0], Predicate::Compare {
+            operator: Comparison::Gt, left, right: Expr::SignedInteger { value: -2, .. }, ..
+        } if left == &column));
+        let once = filters.clone();
+        optimize_filters(&mut filters);
+        assert!(once == filters);
+    }
 
     #[test]
     fn native_index_lookup_rejects_text_even_with_the_default_collation() {

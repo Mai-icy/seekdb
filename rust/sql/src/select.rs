@@ -94,6 +94,9 @@ pub(crate) trait ReadCatalog {
     fn restrict_scan(&mut self, _table: &Self::Table, _filters: &[query::Predicate]) -> error::Result<()> {
         Ok(())
     }
+    fn estimated_rows(&self, _table: &Self::Table) -> error::Result<Option<f64>> { Ok(None) }
+    fn indexed_columns(&self, _table: &Self::Table) -> error::Result<Vec<u64>> { Ok(Vec::new()) }
+    fn prefer_index(&self) -> bool { false }
     fn require_base_storage(&mut self, table: &Self::Table) -> error::Result<()>;
     fn fulltext_indexes(&mut self, table: &Self::Table) -> error::Result<Vec<FulltextIndex>>;
     fn tuple_index(
@@ -531,6 +534,24 @@ impl<C: ReadCatalog> PlanCatalog for StorageCatalog<'_, C> {
     type Table = C::Table;
     type Index = C::Index;
     type Error = error::Error;
+
+    fn scan_rows(&self, table: &C::Table) -> error::Result<Option<f64>> {
+        if self.catalog.prefer_index() { return Ok(None); }
+        self.catalog.estimated_rows(table)
+    }
+
+    fn join_stats(&self, source: &RelationRef<'_>) -> error::Result<Option<codegen::JoinStats>> {
+        // Search must not remove a binding or open a candidate's storage.
+        let Some(table) = self.tables.iter().find(|t| t.columns.id == source.id && t.columns.version == source.version)
+            else { return Ok(None) };
+        let Some(primary) = table.primary_key else { return Ok(None) };
+        if !table.ordinary_columns { return Ok(None); }
+        Ok(Some(codegen::JoinStats {
+            primary,
+            rows: self.catalog.estimated_rows(&table.handle)?,
+            indexes: self.catalog.indexed_columns(&table.handle)?,
+        }))
+    }
 
     fn take_table(&mut self, source: &RelationRef<'_>) -> error::Result<ScanTable<C::Table>> {
         let index = self.tables.iter().position(|t| t.columns.id == source.id && t.columns.version == source.version)

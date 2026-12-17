@@ -43,6 +43,7 @@ pub struct Index {
 #[derive(Clone)]
 pub struct Relation {
     descriptor: Arc<RelationDescriptor>,
+    estimated_rows: Option<f64>,
     virtuals: query::VirtualColumns,
     pub(crate) triggers: Option<Arc<[StatementTrigger]>>,
     pub(crate) family: Option<Arc<[Relation]>>,
@@ -181,7 +182,7 @@ impl Reader<'_> {
         table: impl FnOnce() -> Result<Table>,
     ) -> Result<Relation> {
         let load = || table()?.descriptor(Some(self));
-        match self.cache {
+        let mut relation = match self.cache {
             Some(cache) => cache.load(
                 self.snapshot,
                 Class::DEF.tablet(self.db),
@@ -189,7 +190,12 @@ impl Reader<'_> {
                 load,
             ),
             None => load(),
-        }
+        }?;
+        // ANALYZE can change pg_class without changing the schema revision.
+        // Use the caller's snapshot even on a descriptor cache hit.
+        let rows = f64::from(class.reltuples.value());
+        relation.estimated_rows = (rows.is_finite() && rows >= 0.0).then_some(rows);
+        Ok(relation)
     }
 }
 
@@ -260,6 +266,7 @@ impl Table {
             });
         }
         Ok(Relation {
+            estimated_rows: None,
             virtuals,
             schema_name: "".into(),
             ancestors: Default::default(),
@@ -314,6 +321,11 @@ impl StatementTrigger {
 }
 
 impl Relation {
+    /// Last published estimate for this table alone, excluding descendants.
+    pub fn estimated_rows(&self) -> Option<f64> {
+        self.estimated_rows
+    }
+
     pub fn row_triggers(&self, event: TriggerEvent) -> impl Iterator<Item = &StatementTrigger> {
         self.triggers.as_deref().unwrap_or_default().iter()
             .filter(move |t| t.kind & 1 != 0 && t.kind & (event as i64) != 0)
@@ -406,6 +418,7 @@ impl Relation {
         (defaults, virtuals): (Defaults, query::VirtualColumns),
     ) -> Result<Self> {
         Ok(Self {
+            estimated_rows: None,
             virtuals,
             schema_name: "".into(),
             ancestors: Default::default(),
