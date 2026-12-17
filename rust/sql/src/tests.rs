@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+use optimizer::access::{IndexColumn, Rank};
 use std::{
     num::NonZeroUsize,
     ops::RangeInclusive,
@@ -111,7 +112,7 @@ impl ReadCatalog for LocalCatalog {
     }
 
     fn find_index<V>(
-        &mut self, _: &(), _: u64, _: impl Fn(&[u8]) -> bool, _: impl FnMut(u64, bool) -> Option<V>,
+        &mut self, _: &(), _: u64, _: impl Fn(&[u8]) -> bool, _: impl FnMut(IndexColumn) -> Option<(Rank, V)>,
     ) -> error::Result<Option<((), V)>> {
         panic!("primary key lookup must not open a secondary index")
     }
@@ -361,6 +362,10 @@ fn prepared_range_reuses_owned_plan_and_executes_typed_operators() {
     );
     assert!(run(&ordered, [ScalarValue::bigint(3), ScalarValue::bigint(1)]).is_empty());
     assert!(run(&ordered, [ScalarValue::NULL, ScalarValue::bigint(1)]).is_empty());
+
+    let mixed = compile(b"SELECT id FROM sample WHERE id BETWEEN ? AND ? AND id > 1 ORDER BY id".to_vec());
+    assert_eq!(run(&mixed, [ScalarValue::bigint(3), ScalarValue::bigint(3)]), [vec![ScalarValue::integer(3)]]);
+    assert!(run(&mixed, [ScalarValue::NULL, ScalarValue::bigint(3)]).is_empty());
 
     let hidden_key = compile(b"SELECT id + 10 FROM sample WHERE id BETWEEN ? AND ? ORDER BY id DESC LIMIT 2".to_vec());
     assert_eq!(

@@ -24,6 +24,7 @@ use executor::plan::IndexSearch;
 use executor::plan::{PrimaryKeyOperand, PrimaryKeySelection};
 use query::{BoundParameter, ColumnRef, Comparison, Expr, Predicate, RelationIndex, Var};
 use values::ScalarValue;
+use optimizer::access::{IndexColumn, Rank};
 
 pub(super) enum AccessStrategy<I> {
     Base(PrimaryKeySelection),
@@ -46,23 +47,26 @@ pub(super) fn read_access<I, E>(
     filter: &[Predicate],
     base_key: Option<u64>,
     policy: IndexPolicy,
-    find_index: impl FnOnce(u64) -> Result<Option<(I, IndexSearch)>, E>,
+    find_index: impl FnOnce(u64, Rank) -> Result<Option<(I, IndexSearch)>, E>,
 ) -> Result<Option<AccessStrategy<I>>, E> {
     let base = read_primary(filter, base_key);
-    // A half-open key space can still cover the entire table. Let an
-    // equality probe compete with it, but keep the primary point fast path.
-    let prefer_base = match &base {
-        PrimaryKeySelection::Full => false,
-        PrimaryKeySelection::Range { lower: PrimaryKeyOperand::Signed(i64::MIN), .. }
-        | PrimaryKeySelection::Range { upper: PrimaryKeyOperand::Signed(i64::MAX), .. } =>
-            !filter.iter().any(|p| matches!(p, Predicate::Compare { operator: Comparison::Eq, .. })),
-        _ => true,
+    let rank = if matches!(policy, IndexPolicy::Automatic) {
+        match &base {
+            PrimaryKeySelection::Point(_) => return Ok(Some(AccessStrategy::Base(base))),
+            PrimaryKeySelection::Full => Rank::FullScan,
+            // Only an equality can outrank a primary range.
+            _ if !filter.iter().any(|p| matches!(p, Predicate::Compare { operator: Comparison::Eq, .. })) =>
+                return Ok(Some(AccessStrategy::Base(base))),
+            PrimaryKeySelection::Range { lower: PrimaryKeyOperand::Signed(i64::MIN), .. }
+            | PrimaryKeySelection::Range { upper: PrimaryKeyOperand::Signed(i64::MAX), .. } => Rank::OpenPrimary,
+            PrimaryKeySelection::Range { .. } => Rank::BoundedPrimary,
+        }
+    } else {
+        // Explicit index hints take precedence over automatic ranking.
+        Rank::FullScan
     };
-    if prefer_base && matches!(policy, IndexPolicy::Automatic) {
-        return Ok(Some(AccessStrategy::Base(base)));
-    }
     if let Some(key) = base_key {
-        if let Some((storage, value)) = find_index(key)? {
+        if let Some((storage, value)) = find_index(key, rank)? {
             return Ok(Some(AccessStrategy::Index { storage, value }));
         }
     }
@@ -176,16 +180,16 @@ fn primary_range(filter: &[Predicate], id: u64) -> Option<PrimaryKeySelection> {
 
 pub(super) fn index_search_key(
     filter: &[Predicate],
-    column_id: u64,
-    use_range: bool,
-) -> Option<IndexSearch> {
-    if let Some(value) = equality_key(filter, column_id) {
-        return Some(IndexSearch::Point(value));
+    column: IndexColumn,
+) -> Option<(Rank, IndexSearch)> {
+    if let Some(value) = equality_key(filter, column.id) {
+        return Some((column.equality_rank(), IndexSearch::Point(value)));
     }
-    if !use_range {
+    if !column.use_range {
         return None;
     }
-    optimizer::access::signed_range(filter, column_id).map(|(lower, upper)| IndexSearch::SignedRange { lower, upper })
+    let (lower, upper) = optimizer::access::signed_range(filter, column.id)?;
+    Some((Rank::IndexRange, IndexSearch::SignedRange { lower, upper }))
 }
 
 /// Collect literal bounds only for reads. Keep the write path and parameter
@@ -326,7 +330,7 @@ mod tests {
                     form: LiteralForm::Text,
                 })),
             };
-            index_search_key(&[predicate], 17, false)
+            index_search_key(&[predicate], IndexColumn { id: 17, unique: false, use_range: false })
         };
         assert!(lookup(TextCollation::C).is_none());
     }

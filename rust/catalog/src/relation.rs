@@ -157,6 +157,9 @@ enum Storage {
 }
 
 pub struct IndexDescriptor {
+    /// A unique composite key does not make a prefix probe unique.
+    pub unique_column: bool,
+    pub encoding: IndexEncoding,
     pub exclusion: bool,
     pub partial: bool,
     pub oid: Oid,
@@ -238,6 +241,8 @@ impl Table {
                 (IndexEncoding::Tuple, crate::compile_parts(&index.parts, self.compiler, &codec)?)
             };
             indexes.push(IndexDescriptor {
+                unique_column: index.unique && parts.len() <= 1,
+                encoding,
                 exclusion: index.exclusion,
                 partial: index.predicate.is_some(),
                 oid: index.oid,

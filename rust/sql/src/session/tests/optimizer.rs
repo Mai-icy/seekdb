@@ -41,7 +41,18 @@ fn explain(session: &mut Session, sql: &str) -> String {
     let access = session.read_access().unwrap();
     let plan =
         super::super::compile_read(&access, source, crate::catalog::Parameters::Simple).unwrap();
-    plan.explain_extended(|_| b"t", |_| b"idx")
+    let table = plan
+        .explain(|_| b"idx")
+        .map(|scan| access.resolve(scan.table).unwrap());
+    plan.explain_extended(
+        |_| b"t",
+        |oid| {
+            table
+                .as_ref()
+                .and_then(|t| t.indexes().iter().find(|i| i.oid == *oid))
+                .map_or(&b"idx"[..], |i| i.name.as_slice())
+        },
+    )
 }
 
 fn check(session: &mut Session, sql: &str, expected: &[i32]) {
@@ -113,10 +124,68 @@ fn inner_join_uses_the_indexed_key_in_either_order() {
             );
             check(s, &sql, &[1, 2]);
         }
+        // Both tables have a local id column. A filter on the inner key
+        // must never be applied to the driving scan.
+        check(
+            s,
+            "SELECT b.id FROM buyers b JOIN orders o ON b.id=o.buyer WHERE o.id=5",
+            &[2],
+        );
         check(
             s,
             "SELECT b.id FROM buyers b LEFT JOIN orders o ON b.id=o.buyer WHERE o.id IS NULL",
             &[3],
+        );
+    });
+}
+
+#[test]
+fn unique_equality_beats_a_non_unique_probe_and_a_broad_primary_range() {
+    with_tables(|s| {
+        for sql in [
+            "CREATE TABLE items(id INT PRIMARY KEY, grp INT, code INT)",
+            "CREATE INDEX items_grp ON items(grp)",
+            "CREATE UNIQUE INDEX items_code ON items(code)",
+            "INSERT INTO items VALUES (1,1,10),(2,1,11),(3,2,12)",
+        ] {
+            query(s, sql).unwrap();
+        }
+        for condition in [
+            "grp=1 AND code=11",
+            "code=11 AND grp=1",
+            "id BETWEEN 1 AND 10000 AND code=11",
+        ] {
+            let sql = format!("SELECT id FROM items WHERE {condition}");
+            let plan = explain(s, &sql);
+            assert!(plan.contains("items_code"), "{sql}\n{plan}");
+            check(s, &sql, &[2]);
+        }
+        check(s, "SELECT id FROM items WHERE grp=2 AND code=11", &[]);
+        let point = "SELECT id FROM items WHERE id=2 AND code=11";
+        assert!(explain(s, point).contains("PRIMARY KEY LOOKUP"));
+        check(s, point, &[2]);
+    });
+}
+
+#[test]
+fn strict_bounds_at_integer_limits_keep_the_residual() {
+    with_tables(|s| {
+        query(s, "CREATE TABLE edges(id BIGINT PRIMARY KEY, v INT)").unwrap();
+        query(
+            s,
+            "INSERT INTO edges VALUES (-9223372036854775808,1),(0,2),(9223372036854775807,3)",
+        )
+        .unwrap();
+        check(s, "SELECT v FROM edges WHERE id > 9223372036854775807", &[]);
+        check(
+            s,
+            "SELECT v FROM edges WHERE id < -9223372036854775808",
+            &[],
+        );
+        check(
+            s,
+            "SELECT v FROM edges WHERE id > -9223372036854775808 AND id < 9223372036854775807",
+            &[2],
         );
     });
 }

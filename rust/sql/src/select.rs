@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+use optimizer::access::{IndexColumn, Rank};
 use catalog_types::Table;
 use executor::{ExecContext, StatementReader};
 pub use executor::QueryBatches;
@@ -101,7 +102,7 @@ pub(crate) trait ReadCatalog {
     fn find_index<V>(
         &mut self, table: &Self::Table, primary: u64,
         allowed: impl Fn(&[u8]) -> bool,
-        match_column: impl FnMut(u64, bool) -> Option<V>,
+        match_column: impl FnMut(IndexColumn) -> Option<(Rank, V)>,
     ) -> error::Result<Option<(Self::Index, V)>>;
 }
 
@@ -561,7 +562,7 @@ impl<C: ReadCatalog> PlanCatalog for StorageCatalog<'_, C> {
     }
 
     fn index<V>(&mut self, table: &C::Table, primary: u64, allowed: impl Fn(&[u8]) -> bool,
-        key: impl FnMut(u64, bool) -> Option<V>) -> error::Result<Option<(C::Index, V)>> {
+        key: impl FnMut(IndexColumn) -> Option<(Rank, V)>) -> error::Result<Option<(C::Index, V)>> {
         self.catalog.find_index(table, primary, allowed, key)
     }
 }

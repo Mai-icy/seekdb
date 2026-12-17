@@ -14,6 +14,7 @@
 
 //! Lower a logical query block against the statement's authorized storage handles.
 
+use optimizer::access::{IndexColumn, Rank};
 use query::{RelationRef, FulltextMatch, RelationIndex};
 use catalog_types::{FulltextIndex, name_matches};
 use optimizer::{LogicalPlan, Unsupported};
@@ -74,7 +75,7 @@ pub trait PlanCatalog {
         table: &Self::Table,
         primary: u64,
         allowed: impl Fn(&[u8]) -> bool,
-        key: impl FnMut(u64, bool) -> Option<V>,
+        key: impl FnMut(IndexColumn) -> Option<(Rank, V)>,
     ) -> Result<Option<(Self::Index, V)>, Self::Error>;
 }
 
@@ -249,8 +250,9 @@ fn join_inputs<C: PlanCatalog>(
             }
             if probe.is_none() && !candidates.is_empty() {
                 if let Some(primary) = inner.origin.primary_key {
-                    index_probe = catalog.index(handle, primary, |_| true, |id, _| {
-                        candidates.iter().find(|(key, _)| *key == id).map(|(_, slot)| *slot)
+                    index_probe = catalog.index(handle, primary, |_| true, |column| {
+                        candidates.iter().find(|(key, _)| *key == column.id)
+                            .map(|(_, slot)| (column.equality_rank(), *slot))
                     })?;
                 }
             }
@@ -604,9 +606,9 @@ fn scan<C: PlanCatalog>(
         _ => IndexPolicy::ExcludePrimary,
     };
     Ok(
-        match access::read_access(&spec.filter, input.origin.primary_key, policy, |primary| {
-            catalog.index(&input.handle, primary, allowed, |id, use_range| {
-                access::index_search_key(&spec.filter, id, use_range)
+        match access::read_access(&spec.filter, input.origin.primary_key, policy, |primary, base_rank| {
+            catalog.index(&input.handle, primary, allowed, |column| {
+                access::index_search_key(&spec.filter, column).filter(|(rank, _)| *rank < base_rank)
             })
         })?
         .ok_or(Unsupported)?

@@ -16,6 +16,34 @@
 
 use query::{ColumnRef, Comparison, Expr, Predicate};
 
+/// Deterministic fallback when cardinality estimates are unavailable.
+/// A primary point read bypasses candidate enumeration entirely.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Rank {
+    UniqueEquality,
+    BoundedPrimary,
+    Equality,
+    OpenPrimary,
+    IndexRange,
+    FullScan,
+}
+
+pub struct IndexColumn {
+    pub id: u64,
+    pub unique: bool,
+    pub use_range: bool,
+}
+
+impl IndexColumn {
+    pub fn equality_rank(&self) -> Rank {
+        if self.unique {
+            Rank::UniqueEquality
+        } else {
+            Rank::Equality
+        }
+    }
+}
+
 pub fn signed_range(filter: &[Predicate], column_id: u64) -> Option<(i64, i64)> {
     let column = |expr: &Expr| {
         matches!(expr, Expr::Column(ColumnRef::Column(var))

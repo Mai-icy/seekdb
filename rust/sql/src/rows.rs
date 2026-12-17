@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+use optimizer::access::{IndexColumn, Rank};
 use crate::select::ReadSource;
 use crate::RowStore;
 use crate::{ColumnDefault, ReadCatalog, ReadTable, TableReference, WriteColumn, WriteTable};
@@ -595,7 +596,7 @@ impl ReadCatalog for &Access<'_> {
         table: &BindingId,
         _: u64,
         allowed: impl Fn(&[u8]) -> bool,
-        mut match_column: impl FnMut(u64, bool) -> Option<V>,
+        mut match_column: impl FnMut(IndexColumn) -> Option<(Rank, V)>,
     ) -> error::Result<Option<(Oid, V)>> {
         if table.is_virtual() {
             return Ok(None);
@@ -607,13 +608,19 @@ impl ReadCatalog for &Access<'_> {
         let prefer_index = self.settings.is_some_and(|(_, settings)| {
             matches!(settings.get(variables::Key::EnableSeqscan), Some(variables::Value::Bool(false)))
         });
-        for index in relation.indexes().iter().filter(|i| !i.partial && allowed(&i.name)) {
-            let use_range = prefer_index && relation.index_target(index.oid)?.encoding == row_store::IndexEncoding::Signed;
-            if let Some(value) = match_column(index.column, use_range) {
-                return Ok(Some((index.oid, value)));
-            }
-        }
-        Ok(None)
+        // Compare metadata only. The executor opens the chosen index.
+        Ok(relation.indexes().iter()
+            .filter(|i| !i.partial && allowed(&i.name))
+            .filter_map(|i| {
+                let (rank, value) = match_column(IndexColumn {
+                    id: i.column,
+                    unique: i.unique_column,
+                    use_range: prefer_index && i.encoding == row_store::IndexEncoding::Signed,
+                })?;
+                Some((rank, i.oid, value))
+            })
+            .min_by_key(|(rank, oid, _)| (*rank, *oid))
+            .map(|(_, oid, value)| (oid, value)))
     }
 }
 
