@@ -58,6 +58,7 @@ struct GroupProjection {
 pub(crate) struct Lowering<'a> {
     grouped: Option<GroupProjection>,
     inputs: Vec<&'a [u64]>,
+    relation_positions: Vec<usize>,
     outer_count: usize,
     scalar_count: usize,
     parameter_types: BTreeMap<usize, sql_types::SqlType>,
@@ -69,13 +70,19 @@ impl<'a> Lowering<'a> {
     }
 
     pub fn join(inputs: Vec<&'a [u64]>) -> Self {
-        Self { inputs, grouped: None, outer_count: 0, scalar_count: 0, parameter_types: BTreeMap::new() }
+        Self { inputs, relation_positions: Vec::new(), grouped: None, outer_count: 0, scalar_count: 0, parameter_types: BTreeMap::new() }
     }
 
     pub(crate) fn correlated(inputs: Vec<&'a [u64]>, outer_count: usize) -> Self {
         let mut lower = Self::join(inputs);
         lower.outer_count = outer_count;
         lower
+    }
+
+    /// Map original bound references to the winning physical join order.
+    pub(crate) fn with_relation_positions(mut self, positions: Vec<usize>) -> Self {
+        self.relation_positions = positions;
+        self
     }
 
     pub(crate) fn with_scalars(mut self, count: usize) -> Self {
@@ -292,6 +299,7 @@ impl<'a> Lowering<'a> {
                     return Err(LoweringError::Unsupported);
                 }
                 let relation = column.relation.0 + if outer { 0 } else { self.outer_count };
+                let relation = self.relation_positions.get(relation).copied().unwrap_or(relation);
                 let ids = self.inputs.get(relation).ok_or(LoweringError::Unsupported)?;
                 let offset: usize = self.inputs[..relation].iter().map(|c| c.len()).sum();
                 let index = match column.identity {

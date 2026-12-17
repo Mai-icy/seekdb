@@ -213,3 +213,30 @@ fn analyze_changes_scan_cost_without_changing_results() {
         check(s, narrow, &[5]);
     });
 }
+
+#[test]
+fn inner_join_can_start_from_the_last_table() {
+    with_tables(|s| {
+        let sql = "SELECT b.id FROM buyers b JOIN orders o ON b.id=o.buyer WHERE o.id=5";
+        let plan = explain(s, sql);
+        assert!(
+            plan.contains("PRIMARY KEY LOOKUP") && !plan.contains("INDEX PROBE"),
+            "{plan}"
+        );
+        check(s, sql, &[2]);
+        query(s, "CREATE TABLE shipments(id INT PRIMARY KEY, item INT)").unwrap();
+        query(s, "INSERT INTO shipments VALUES (11,5),(12,2),(13,6)").unwrap();
+        let sql = "SELECT b.id,o.id,s.id FROM buyers b JOIN orders o ON b.id=o.buyer JOIN shipments s ON o.id=s.item WHERE s.id=11 AND o.region=9 ORDER BY b.region";
+        let plan = explain(s, sql);
+        assert!(plan.contains("PRIMARY KEY LOOKUP"), "{plan}");
+        assert_eq!(
+            query(s, sql).unwrap(),
+            [vec![
+                ScalarValue::integer(2),
+                ScalarValue::integer(5),
+                ScalarValue::integer(11)
+            ]]
+        );
+        check(s, "SELECT b.id FROM buyers b JOIN orders o ON b.id=o.buyer JOIN shipments s ON o.id=s.item WHERE s.id=13", &[]);
+    });
+}

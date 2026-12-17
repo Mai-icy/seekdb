@@ -14,6 +14,8 @@
 
 //! Lower a logical query block against the statement's authorized storage handles.
 
+mod reorder;
+
 use optimizer::access::{IndexColumn, Rank};
 use query::{RelationRef, FulltextMatch, RelationIndex};
 use catalog_types::{FulltextIndex, name_matches};
@@ -489,8 +491,16 @@ fn generate_block<'sql, C: PlanCatalog>(
         LogicalPlan::Join { .. } | LogicalPlan::FunctionScan { .. } => {
             if access::match_predicate(&spec.filter).is_some() {return Err(Unsupported.into());}
             let mut parameters = Default::default();
-            let (root, slots, origins) = join_inputs(node, &[], &mut spec.filter, catalog, &mut parameters)?;
-            let lowering = Lowering::join(slots.iter().map(Vec::as_slice).collect());
+            let order = reorder::apply(&mut node, &mut spec.filter, catalog)?;
+            let (root, slots, mut origins) = join_inputs(node, &[], &mut spec.filter, catalog, &mut parameters)?;
+            let mut lowering = Lowering::join(slots.iter().map(Vec::as_slice).collect());
+            if !order.is_empty() {
+                for p in &mut spec.filter { reorder::remap(p, &order); }
+                let mut positions = vec![0; order.len()];
+                for (pos, &id) in order.iter().enumerate() { positions[id] = pos; }
+                origins = positions.iter().map(|&pos| origins[pos].clone()).collect();
+                lowering = lowering.with_relation_positions(positions);
+            }
             let mut plan = lower::project_query(spec, lowering, root, limit)?;
             plan.parameter_types.extend(parameters);
             Ok((plan, ColumnOrigins::Relations(origins)))
