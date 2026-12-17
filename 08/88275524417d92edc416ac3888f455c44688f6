@@ -1,0 +1,39 @@
+rust/codegen/src/access.rs
+  s_d42133dcdf709c::t_c790ee210a6ecc 28-29,60,91-93,96-97,185,312,317
+rust/codegen/src/lib.rs
+  s_d42133dcdf709c::t_c4e5acc03d1e13 22
+rust/codegen/src/query.rs
+  s_d42133dcdf709c::t_cbf67784cbabbb 17,411-413,492-493,621-627
+rust/optimizer/src/cost.rs
+  s_d42133dcdf709c::t_1f6fba7fe61407 48-49
+rust/optimizer/src/join.rs
+  s_d42133dcdf709c::t_1a3ee18170edd4 17-23
+rust/optimizer/src/lib.rs
+  s_d42133dcdf709c::t_e06fe5fdbd0ed8 21-22
+rust/optimizer/src/pipeline.rs
+  s_d42133dcdf709c::t_8fb926df67c305 17-18,47-62
+rust/optimizer/src/reorder.rs
+  s_d42133dcdf709c::t_574b6b59d3c97d 18-20,23-40,43-44,54-55,62,68-70,75,78,82,85-86,106,109,112,116,128,132,143,147,181,186
+rust/optimizer/src/rules.rs
+  s_d42133dcdf709c::t_daa960e88bf801 1-130
+rust/sql/src/select.rs
+  s_d42133dcdf709c::t_475da2539dfeab 543,549
+rust/sql/src/session/tests/optimizer.rs
+  s_d42133dcdf709c::t_bf964d0d21382a 44,46-51,53-56,108-114,213-215,257-320
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "0888275524417d92edc416ac3888f455c44688f6",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}
