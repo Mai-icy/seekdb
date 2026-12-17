@@ -15,6 +15,7 @@
 //! Construct the initial logical operator tree from a rewritten bound query.
 
 pub mod access;
+pub mod cost;
 pub mod join;
 pub mod pipeline;
 mod logical_plan;

@@ -36,6 +36,7 @@ pub(super) enum AccessStrategy<I> {
 }
 
 /// Index hints after the session resolves their names against the table.
+#[derive(Clone, Copy)]
 pub(crate) enum IndexPolicy {
     Automatic,
     AllowPrimary,
@@ -49,7 +50,7 @@ pub(super) fn read_access<I, E>(
     filter: &[Predicate],
     base_key: Option<u64>,
     policy: IndexPolicy,
-    find_index: impl FnOnce(u64, Rank) -> Result<Option<(I, IndexSearch)>, E>,
+    find_index: impl FnOnce(u64, Rank, Option<u64>) -> Result<Option<(I, IndexSearch)>, E>,
 ) -> Result<Option<AccessStrategy<I>>, E> {
     let base = read_primary(filter, base_key);
     let rank = if matches!(policy, IndexPolicy::Automatic) {
@@ -68,7 +69,13 @@ pub(super) fn read_access<I, E>(
         Rank::FullScan
     };
     if let Some(key) = base_key {
-        if let Some((storage, value)) = find_index(key, rank)? {
+        let width = match base {
+            PrimaryKeySelection::Range {
+                lower: PrimaryKeyOperand::Signed(lo), upper: PrimaryKeyOperand::Signed(hi),
+            } => Some(if lo > hi { 0 } else { hi.abs_diff(lo).saturating_add(1) }),
+            _ => None,
+        };
+        if let Some((storage, value)) = find_index(key, rank, width)? {
             return Ok(Some(AccessStrategy::Index { storage, value }));
         }
     }

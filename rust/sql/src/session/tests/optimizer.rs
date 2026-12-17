@@ -189,3 +189,27 @@ fn strict_bounds_at_integer_limits_keep_the_residual() {
         );
     });
 }
+
+#[test]
+fn analyze_changes_scan_cost_without_changing_results() {
+    with_tables(|s| {
+        let sql = "SELECT id FROM orders WHERE buyer=2";
+        assert!(explain(s, sql).contains("orders_buyer"));
+        query(s, "ANALYZE orders").unwrap();
+        let tiny = explain(s, sql);
+        assert!(tiny.contains("TABLE SCAN"), "{tiny}");
+        check(s, sql, &[5]);
+        let rows = (7..=128)
+            .map(|i| format!("({i},8,1)"))
+            .collect::<Vec<_>>()
+            .join(",");
+        query(s, &format!("INSERT INTO orders VALUES {rows}")).unwrap();
+        query(s, "ANALYZE orders").unwrap();
+        let large = explain(s, sql);
+        assert!(large.contains("orders_buyer"), "{large}");
+        check(s, sql, &[5]);
+        let narrow = "SELECT id FROM orders WHERE buyer=2 AND id BETWEEN 4 AND 6";
+        assert!(explain(s, narrow).contains("PRIMARY KEY RANGE SCAN"));
+        check(s, narrow, &[5]);
+    });
+}

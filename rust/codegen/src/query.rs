@@ -614,10 +614,14 @@ fn scan<C: PlanCatalog>(
         _ => IndexPolicy::ExcludePrimary,
     };
     Ok(
-        match access::read_access(&spec.filter, input.origin.primary_key, policy, |primary, base_rank| {
-            catalog.index(&input.handle, primary, allowed, |column| {
-                access::index_search_key(&spec.filter, column).filter(|(rank, _)| *rank < base_rank)
-            })
+        match access::read_access(&spec.filter, input.origin.primary_key, policy, |primary, base_rank, width| {
+            let candidate = catalog.index(&input.handle, primary, allowed, |column| {
+                access::index_search_key(&spec.filter, column).map(|(rank, key)| (rank, (rank, key)))
+            })?;
+            let Some((storage, (rank, key))) = candidate else { return Ok::<_, C::Error>(None) };
+            let choose = !matches!(policy, IndexPolicy::Automatic)
+                || optimizer::cost::prefer_index(base_rank, width, rank, catalog.scan_rows(&input.handle)?);
+            Ok(choose.then_some((storage, key)))
         })?
         .ok_or(Unsupported)?
         {
