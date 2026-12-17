@@ -49,15 +49,26 @@ struct Links {
 struct Path {
     cost: f64,
     rows: f64,
-    order: [usize; MAX],
+    last: usize,
 }
 
 /// Return logical input numbers in physical order, or None to retain SQL order.
 pub fn order(inputs: &[Input], edges: &[Edge]) -> Option<Vec<usize>> {
     let n = inputs.len();
-    if !(2..=MAX).contains(&n) || inputs.iter().all(|t| !t.point && t.rows.is_none()) {
+    if !(2..=MAX).contains(&n) {
         return None;
     }
+    // Incomplete statistics cannot rank scans. Only promote a known point read.
+    let driver = if inputs.iter().any(|t| t.rows.is_none()) {
+        let first = inputs.iter().position(|t| t.point)?;
+        if first == 0 {
+            return None;
+        }
+        Some(first)
+    } else {
+        None
+    };
+
     // Union all usable keys so predicate order cannot hide a primary probe.
     let mut links = [Links::default(); MAX];
     for e in edges {
@@ -78,9 +89,23 @@ pub fn order(inputs: &[Input], edges: &[Edge]) -> Option<Vec<usize>> {
         }
     }
 
-    let mut best = vec![None; 1 << n];
+    // Preserve binding order wherever connectivity permits.
+    if let Some(first) = driver {
+        let mut order = Vec::with_capacity(n);
+        order.push(first);
+        let mut mask = 1 << first;
+        while order.len() < n {
+            let i = (0..n).find(|&i| mask & (1 << i) == 0 && mask & links[i].any != 0)?;
+            order.push(i);
+            mask |= 1 << i;
+        }
+        return Some(order);
+    }
+
+    let mut best = [None; 1 << MAX];
     best[0] = Some(Path::default());
-    for mask in 0..best.len() {
+    let full = (1 << n) - 1;
+    for mask in 0..full {
         let Some(prefix) = best[mask] else { continue };
         for (i, input) in inputs.iter().enumerate() {
             let keys = links[i];
@@ -88,8 +113,8 @@ pub fn order(inputs: &[Input], edges: &[Edge]) -> Option<Vec<usize>> {
                 continue;
             }
             let mut path = prefix;
-            path.order[mask.count_ones() as usize] = i;
-            let rows = input.rows.unwrap_or(1000.0).max(1.0);
+            path.last = i;
+            let rows = input.rows?.max(1.0);
             if mask == 0 {
                 path.rows = if input.point { 1.0 } else { rows };
                 path.cost = path.rows;
@@ -114,8 +139,13 @@ pub fn order(inputs: &[Input], edges: &[Edge]) -> Option<Vec<usize>> {
             }
         }
     }
-    let winner = best[best.len() - 1]?;
-    let order = &winner.order[..n];
+    let mut mask = full;
+    let mut result = [0; MAX];
+    let order = &mut result[..n];
+    for id in order.iter_mut().rev() {
+        *id = best[mask]?.last;
+        mask ^= 1 << *id;
+    }
     order.iter().copied().ne(0..n).then(|| order.to_vec())
 }
 
@@ -136,6 +166,17 @@ mod tests {
             left_indexed: false,
             right_indexed: false,
         }
+    }
+
+    #[test]
+    fn missing_rows_only_allow_a_point_driver() {
+        let mut inputs = [table(Some(100_000.0)), table(None)];
+        let keys = [edge(0, 1)];
+        assert_eq!(order(&inputs, &keys), None);
+        inputs[1].point = true;
+        assert_eq!(order(&inputs, &keys), Some(vec![1, 0]));
+        inputs.swap(0, 1);
+        assert_eq!(order(&inputs, &keys), None);
     }
 
     #[test]

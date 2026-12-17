@@ -27,19 +27,20 @@ impl Rule for FoldIntegerKeys {
         (Phase::Simplify, 0)
     }
 
+    fn is_idempotent(&self) -> bool {
+        true
+    }
+
     fn apply(&self, predicate: &mut Predicate) -> bool {
         fn constant(expr: &Expr) -> bool {
-            use sql_types::postgres::routines::{Arithmetic, Implementation};
+            use query::ArithmeticOperator::{Add, Multiply, Subtract};
+            use sql_types::postgres::routines::{Arithmetic as Op, Implementation};
             match expr {
                 Expr::SignedInteger { .. } => true,
                 Expr::Negate(input) => constant(input),
                 Expr::Arithmetic(op) => {
-                    matches!(
-                        op.operator,
-                        query::ArithmeticOperator::Add
-                            | query::ArithmeticOperator::Subtract
-                            | query::ArithmeticOperator::Multiply
-                    ) && constant(&op.left)
+                    matches!(op.operator, Add | Subtract | Multiply)
+                        && constant(&op.left)
                         && constant(&op.right)
                 }
                 Expr::Call {
@@ -48,7 +49,7 @@ impl Rule for FoldIntegerKeys {
                     matches!(
                         function.implementation(),
                         Some(Implementation::Arithmetic(
-                            Arithmetic::Add | Arithmetic::Subtract | Arithmetic::Multiply
+                            Op::Add | Op::Subtract | Op::Multiply
                         ))
                     ) && operands.iter().all(constant)
                 }
@@ -100,6 +101,10 @@ pub struct ColumnOnLeft;
 impl Rule for ColumnOnLeft {
     fn order(&self) -> (Phase, u8) {
         (Phase::Normalize, 0)
+    }
+
+    fn is_idempotent(&self) -> bool {
+        true
     }
 
     fn apply(&self, predicate: &mut Predicate) -> bool {

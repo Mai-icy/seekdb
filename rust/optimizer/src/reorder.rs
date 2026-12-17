@@ -68,8 +68,7 @@ pub(super) fn apply<E>(
     for clause in &mut clauses {
         pipeline.run(clause);
     }
-    let mut stats = Vec::new();
-    let mut seen = Vec::new();
+    let mut stats = Vec::with_capacity(scans.len());
     for (id, scan) in scans.iter().enumerate() {
         let LogicalPlan::Scan { relation, table } = &**scan else {
             return Ok(None);
@@ -78,10 +77,11 @@ pub(super) fn apply<E>(
             return Ok(None);
         }
         // StorageCatalog consumes equal table IDs in binding order.
-        if seen.contains(&table.id) {
+        if scans[..id].iter().any(|prior|
+            matches!(&**prior, LogicalPlan::Scan { table: other, .. } if other.id == table.id))
+        {
             return Ok(None);
         }
-        seen.push(table.id);
         let Some(info) = lookup(table)? else {
             return Ok(None);
         };
@@ -143,6 +143,19 @@ pub(super) fn apply<E>(
             _ => return Ok(None),
         }
     }
+    // These comparisons are safe after validating the whole inner join.
+    // A driving point read is useful even when SQL order already wins.
+    for clause in &mut clauses {
+        filters.extend(clause.extract_if(.., |p| {
+            matches!(
+                p,
+                Predicate::Compare {
+                    right: Expr::SignedInteger { .. },
+                    ..
+                }
+            )
+        }));
+    }
     let Some(order) = join::order(&inputs, &edges) else {
         return Ok(None);
     };
@@ -159,24 +172,16 @@ pub(super) fn apply<E>(
         }
     }
     // An inner ON comparison can run as soon as both operands exist.
-    // Treat one-table ON filters like WHERE to enable a driving point read.
     for p in &mut *filters {
         remap(p, &positions);
     }
-    let predicates: Vec<_> = clauses.iter_mut().flat_map(|c| c.drain(..)).collect();
-    for mut p in predicates {
+    let start = filters.len();
+    for clause in &mut clauses {
+        filters.append(clause);
+    }
+    for mut p in filters.drain(start..) {
         let last = remap(&mut p, &positions);
-        if matches!(
-            p,
-            Predicate::Compare {
-                right: Expr::SignedInteger { .. },
-                ..
-            }
-        ) {
-            filters.push(p);
-        } else {
-            clauses[last - 1].push(p);
-        }
+        clauses[last - 1].push(p);
     }
     Ok(Some(Layout { order, positions }))
 }

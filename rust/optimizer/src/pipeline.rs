@@ -28,12 +28,22 @@ pub trait Rule: Sync {
     /// Lower priorities run first within a phase. Ties retain registration order.
     fn order(&self) -> (Phase, u8);
 
+    /// A second application without an intervening rewrite is a no-op.
+    fn is_idempotent(&self) -> bool {
+        false
+    }
+
     /// Report a change only after a semantics-preserving rewrite.
     fn apply(&self, predicate: &mut Predicate) -> bool;
 }
 
 pub struct Pipeline {
-    rules: Vec<&'static dyn Rule>,
+    phases: Vec<Batch>,
+}
+
+struct Batch {
+    rules: Box<[&'static dyn Rule]>,
+    passes: usize,
 }
 
 const MAX_PASSES: usize = 4;
@@ -41,7 +51,18 @@ const MAX_PASSES: usize = 4;
 impl Pipeline {
     pub fn new(mut rules: Vec<&'static dyn Rule>) -> Self {
         rules.sort_by_key(|rule| rule.order());
-        Self { rules }
+        let phases = rules
+            .chunk_by(|a, b| a.order().0 == b.order().0)
+            .map(|group| Batch {
+                rules: group.into(),
+                // Multiple rules can enable each other even if individually idempotent.
+                passes: match group {
+                    [rule] if rule.is_idempotent() => 1,
+                    _ => MAX_PASSES,
+                },
+            })
+            .collect();
+        Self { phases }
     }
 
     /// Apply local rules before search. Correlated scopes keep their
@@ -62,12 +83,15 @@ impl Pipeline {
 
     /// Each predicate is independent. Limit retries even for conflicting rules.
     pub fn run(&self, filters: &mut [Predicate]) -> bool {
+        if filters.is_empty() {
+            return false;
+        }
         let mut changed = false;
-        for phase in self.rules.chunk_by(|a, b| a.order().0 == b.order().0) {
+        for phase in &self.phases {
             for predicate in &mut *filters {
-                for _ in 0..MAX_PASSES {
+                for _ in 0..phase.passes {
                     let mut progress = false;
-                    for rule in phase {
+                    for rule in &phase.rules {
                         progress |= rule.apply(predicate);
                     }
                     if !progress {
