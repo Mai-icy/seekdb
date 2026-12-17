@@ -21,11 +21,11 @@ use query::{RelationRef, FulltextMatch, RelationIndex};
 use catalog_types::{FulltextIndex, name_matches};
 use optimizer::{LogicalPlan, Unsupported};
 use executor::plan::{
-    Inner, IndexNestedLoopJoin, IndexProbe, PhysicalNode, PrimaryKeySelection, PrimaryScan, ScanAccess,
+    Inner, IndexNestedLoopJoin, IndexProbe, IndexSearch, PhysicalNode, PrimaryKeySelection, PrimaryScan, ScanAccess,
 };
 use scalar::InputSlot;
 
-use super::access::{self, AccessStrategy, IndexPolicy};
+use super::access::{self, AccessStrategy};
 use super::lower::{self, LoweredQuery, Lowering, LoweringError, ProjectionSpec};
 
 #[derive(Clone, Default)]
@@ -435,7 +435,14 @@ fn generate_block<'sql, C: PlanCatalog>(
                 &mut spec, relation, &table, &mut input, catalog, parallel,
             )?;
             let lookup_column;
+            let covered;
             let ids = match &access {
+                AccessStrategy::Index { value: IndexSearch::CoveringPoint { column, .. }, .. } => {
+                    let primary = input.origin.primary_key.ok_or(Unsupported)?;
+                    spec.use_primary_order(primary);
+                    covered = [primary, *column];
+                    &covered[..]
+                }
                 AccessStrategy::Fulltext { output, .. } => {
                     lookup_column = [*output];
                     &lookup_column[..]
@@ -599,7 +606,7 @@ fn scan<C: PlanCatalog>(
     catalog.require_base(&input.handle)?;
     if hint.is_none() && !spec.filter.is_empty() {
         if let Some((storage, key)) = catalog.tuple_index(&input.handle, &spec.filter)? {
-            return Ok(AccessStrategy::Index { storage, value: executor::plan::IndexSearch::Tuple(key) });
+            return Ok(AccessStrategy::Index { storage, value: IndexSearch::Tuple(key) });
         }
     }
     let allowed = |name: &[u8]| {
@@ -610,28 +617,38 @@ fn scan<C: PlanCatalog>(
                 != h.exclude
         })
     };
-    let policy = match hint {
-        None => IndexPolicy::Automatic,
-        Some(h) if h.force => IndexPolicy::ForceIndex,
-        _ if allowed(b"PRIMARY") => IndexPolicy::AllowPrimary,
-        _ => IndexPolicy::ExcludePrimary,
+    let primary = input.origin.primary_key;
+    let mut base = access::read_primary(&spec.filter, primary);
+    let candidate = match hint {
+        Some(_) => Some((Rank::FullScan, None)),
+        None => access::competing_scan(&base, &spec.filter),
     };
-    Ok(
-        match access::read_access(&spec.filter, input.origin.primary_key, policy, |primary, base_rank, width| {
-            let automatic = matches!(policy, IndexPolicy::Automatic);
-            let rows = if automatic { catalog.scan_rows(&input.handle)? } else { None };
-            catalog.index(&input.handle, primary, allowed, |column| {
-                access::index_search_key(&spec.filter, column).filter(|(rank, _)| {
-                    !automatic || optimizer::cost::prefer_index(base_rank, width, *rank, rows)
-                })
-            })
-        })?
-        .ok_or(Unsupported)?
-        {
-            AccessStrategy::Base(PrimaryKeySelection::Full) if parallel => {
-                AccessStrategy::ParallelScan
+    if let (Some(primary), Some((base_rank, width))) = (primary, candidate) {
+        let rows = if hint.is_none() { catalog.scan_rows(&input.handle)? } else { None };
+        let chosen = catalog.index(&input.handle, primary, allowed, |column| {
+            let (rank, key) = access::index_search_key(&spec.filter, &column)?;
+            if hint.is_none() && !optimizer::cost::prefer_index(base_rank, width, rank, rows) {
+                return None;
             }
-            other => other,
-        },
-    )
+            Some((rank, (column, key)))
+        })?;
+        if let Some((storage, (column, key))) = chosen {
+            let value = match key {
+                IndexSearch::Point(value) if column.signed && spec.covered_by(primary, column.id) =>
+                    IndexSearch::CoveringPoint { column: column.id, value },
+                key => key,
+            };
+            return Ok(AccessStrategy::Index { storage, value });
+        }
+    }
+    if hint.is_some_and(|h| h.force) {
+        return Err(Unsupported.into());
+    }
+    if !allowed(b"PRIMARY") {
+        base = PrimaryKeySelection::Full;
+    }
+    match base {
+        PrimaryKeySelection::Full if parallel => Ok(AccessStrategy::ParallelScan),
+        _ => Ok(AccessStrategy::Base(base)),
+    }
 }

@@ -36,56 +36,24 @@ pub(super) enum AccessStrategy<I> {
     Fulltext { index: FulltextIndex, matched: query::FulltextMatch, output: u64 },
 }
 
-/// Index hints after the session resolves their names against the table.
-#[derive(Clone, Copy)]
-pub(crate) enum IndexPolicy {
-    Automatic,
-    AllowPrimary,
-    ExcludePrimary,
-    ForceIndex,
-}
-
-/// The catalog callback runs only if a secondary index can affect the choice.
-/// A forced index without an eligible lookup produces no plan.
-pub(super) fn read_access<I, E>(
-    filter: &[Predicate],
-    base_key: Option<u64>,
-    policy: IndexPolicy,
-    find_index: impl FnOnce(u64, Rank, Option<u64>) -> Result<Option<(I, IndexSearch)>, E>,
-) -> Result<Option<AccessStrategy<I>>, E> {
-    let base = read_primary(filter, base_key);
-    let rank = if matches!(policy, IndexPolicy::Automatic) {
-        match &base {
-            PrimaryKeySelection::Point(_) => return Ok(Some(AccessStrategy::Base(base))),
-            PrimaryKeySelection::Full if filter.is_empty() => return Ok(Some(AccessStrategy::Base(base))),
-            PrimaryKeySelection::Full => Rank::FullScan,
-            // Only an equality can outrank a primary range.
-            _ if !filter.iter().any(|p| matches!(p, Predicate::Compare { operator: Comparison::Eq, .. })) =>
-                return Ok(Some(AccessStrategy::Base(base))),
-            PrimaryKeySelection::Range { lower: PrimaryKeyOperand::Signed(i64::MIN), .. }
-            | PrimaryKeySelection::Range { upper: PrimaryKeyOperand::Signed(i64::MAX), .. } => Rank::OpenPrimary,
-            PrimaryKeySelection::Range { .. } => Rank::BoundedPrimary,
-        }
-    } else {
-        // Explicit index hints take precedence over automatic ranking.
-        Rank::FullScan
-    };
-    if let Some(key) = base_key {
-        let width = match base {
-            PrimaryKeySelection::Range {
-                lower: PrimaryKeyOperand::Signed(lo), upper: PrimaryKeyOperand::Signed(hi),
-            } => Some(if lo > hi { 0 } else { hi.abs_diff(lo).saturating_add(1) }),
-            _ => None,
-        };
-        if let Some((storage, value)) = find_index(key, rank, width)? {
-            return Ok(Some(AccessStrategy::Index { storage, value }));
+/// Skip index enumeration when no secondary path can improve the primary scan.
+pub(super) fn competing_scan(base: &PrimaryKeySelection, filter: &[Predicate]) -> Option<(Rank, Option<u64>)> {
+    use PrimaryKeyOperand::Signed;
+    match base {
+        PrimaryKeySelection::Point(_) => None,
+        PrimaryKeySelection::Full => (!filter.is_empty()).then_some((Rank::FullScan, None)),
+        PrimaryKeySelection::Range { lower, upper } => {
+            if !filter.iter().any(|p| matches!(p, Predicate::Compare { operator: Comparison::Eq, .. })) {
+                return None;
+            }
+            let (Signed(lo), Signed(hi)) = (lower, upper) else {
+                return Some((Rank::BoundedPrimary, None));
+            };
+            let rank = if *lo == i64::MIN || *hi == i64::MAX { Rank::OpenPrimary } else { Rank::BoundedPrimary };
+            let width = if lo > hi { 0 } else { hi.abs_diff(*lo).saturating_add(1) };
+            Some((rank, Some(width)))
         }
     }
-    Ok(match policy {
-        IndexPolicy::ForceIndex => None,
-        IndexPolicy::ExcludePrimary => Some(AccessStrategy::Base(PrimaryKeySelection::Full)),
-        IndexPolicy::Automatic | IndexPolicy::AllowPrimary => Some(AccessStrategy::Base(base)),
-    })
 }
 
 // The expression evaluator stays on the codegen side of the crate boundary.
@@ -160,7 +128,7 @@ fn primary_range(filter: &[Predicate], id: u64) -> Option<PrimaryKeySelection> {
 
 pub(super) fn index_search_key(
     filter: &[Predicate],
-    column: IndexColumn,
+    column: &IndexColumn,
 ) -> Option<(Rank, IndexSearch)> {
     if let Some(value) = equality_key(filter, column.id) {
         return Some((column.equality_rank(), IndexSearch::Point(value)));
@@ -285,6 +253,41 @@ fn join_equality(condition: &Predicate, inner: RelationIndex) -> Option<(Var, u6
     (*operator == Comparison::Eq).then_some((outer_key.clone(), inner_column.0))
 }
 
+impl super::lower::ProjectionSpec<'_> {
+    // Signed index entries contain exactly these two values. Keep every
+    // residual predicate and let lowering map column IDs to the compact row.
+    pub(super) fn covered_by(&self, primary: u64, key: u64) -> bool {
+        let covered = |expr: &Expr| match expr {
+            Expr::SignedInteger { .. } => true,
+            Expr::Column(ColumnRef::Column(v)) => v.column_type.sql_type.is_signed_integer()
+                && v.catalog_id().is_some_and(|id| id.0 == primary || id.0 == key),
+            _ => false,
+        };
+        primary != key && !self.distinct && self.group_keys.is_empty()
+            && self.projection.iter().all(|t| covered(&t.expression))
+            && self.order.iter().all(|k| matches!(k.expression, Expr::OutputRef { .. }) || covered(&k.expression))
+            && self.filter.iter().all(|p| match p {
+                Predicate::Compare { left, right, .. } => covered(left) && covered(right),
+                Predicate::Between { subject, lower, upper, .. } => covered(subject) && covered(lower) && covered(upper),
+                _ => false,
+            })
+    }
+
+    // With a fixed signed prefix the forward cursor is ordered by primary key.
+    pub(super) fn use_primary_order(&mut self, primary: u64) {
+        let [key] = self.order.as_slice() else { return };
+        let expression = match &key.expression {
+            Expr::OutputRef { index, .. } => self.projection.get(index.0).map(|t| &t.expression),
+            expr => Some(expr),
+        };
+        if !key.descending && matches!(expression, Some(Expr::Column(ColumnRef::Column(v)))
+            if v.catalog_id() == Some(query::CatalogColumnId(primary)))
+        {
+            self.order.clear();
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -339,7 +342,7 @@ mod tests {
                     form: LiteralForm::Text,
                 })),
             };
-            index_search_key(&[predicate], IndexColumn { id: 17, unique: false, use_range: false })
+            index_search_key(&[predicate], &IndexColumn { id: 17, unique: false, signed: false, use_range: false })
         };
         assert!(lookup(TextCollation::C).is_none());
     }

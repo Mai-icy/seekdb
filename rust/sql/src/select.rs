@@ -264,6 +264,8 @@ fn scan_explanation<'a, I>(
         ScanAccess::Table(PrimaryScan::Serial(PrimaryKeySelection::Point(_))) => (b"PRIMARY KEY LOOKUP", Some(b"PRIMARY")),
         ScanAccess::Table(PrimaryScan::Serial(PrimaryKeySelection::Range { .. })) => (b"PRIMARY KEY RANGE SCAN", Some(b"PRIMARY")),
         ScanAccess::Table(PrimaryScan::Serial(PrimaryKeySelection::Full)) => (b"TABLE SCAN", None),
+        ScanAccess::Secondary { index, key: executor::plan::IndexSearch::CoveringPoint { .. } } =>
+            (b"INDEX ONLY LOOKUP", Some(index_name(index))),
         ScanAccess::Secondary { index, key: executor::plan::IndexSearch::SignedRange { .. } } =>
             (b"SECONDARY INDEX RANGE SCAN", Some(index_name(index))),
         ScanAccess::Secondary { index, .. } => (b"SECONDARY INDEX LOOKUP", Some(index_name(index))),

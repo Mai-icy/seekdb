@@ -18,14 +18,7 @@
 
 use crate::access::Rank;
 
-#[derive(Clone, Copy, Debug)]
-pub struct Estimate {
-    pub rows: f64,
-    pub startup: f64,
-    pub total: f64,
-}
-
-pub fn estimate(path: Rank, rows: f64, width: Option<u64>) -> Estimate {
+fn cost(path: Rank, rows: f64, width: Option<u64>) -> f64 {
     let n = rows.max(1.0);
     let (hits, startup, per_row) = match path {
         Rank::FullScan => (n, 0.0, 1.0),
@@ -38,11 +31,7 @@ pub fn estimate(path: Rank, rows: f64, width: Option<u64>) -> Estimate {
         Rank::IndexRange => ((n / 3.0).max(1.0), 2.0, 3.0),
     };
     let rows = width.map_or(hits, |w| hits.min(w as f64));
-    Estimate {
-        rows,
-        startup,
-        total: startup + per_row * rows,
-    }
+    startup + per_row * rows
 }
 
 /// Compare each eligible index to the base scan. Index candidates share
@@ -54,9 +43,9 @@ pub fn prefer_index(base: Rank, width: Option<u64>, index: Rank, rows: Option<f6
     let Some(rows) = rows.filter(|n| n.is_finite() && *n >= 0.0) else {
         return index < base;
     };
-    let scan = estimate(base, rows, width);
-    let probe = estimate(index, rows, None);
-    probe.total < scan.total || (probe.total == scan.total && index < base)
+    let scan = cost(base, rows, width);
+    let probe = cost(index, rows, None);
+    probe < scan || (probe == scan && index < base)
 }
 
 #[cfg(test)]
@@ -81,7 +70,7 @@ mod tests {
             Equality,
             Some(1000.0)
         ));
-        assert_eq!(estimate(BoundedPrimary, 1000.0, Some(2)).rows, 2.0);
+        assert_eq!(cost(BoundedPrimary, 1000.0, Some(2)), 3.0);
         assert!(!prefer_index(BoundedPrimary, Some(0), UniqueEquality, None));
     }
 }

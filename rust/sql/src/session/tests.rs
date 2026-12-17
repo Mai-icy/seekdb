@@ -24,6 +24,7 @@ use std::sync::Arc;
 use variables::instance::Config;
 
 mod optimizer;
+mod optimizer_bench;
 mod stored_query;
 
 pub(super) struct Instance {

@@ -33,7 +33,7 @@ fn with_tables(test: impl FnOnce(&mut Session)) {
     test(&mut session);
 }
 
-fn explain(session: &mut Session, sql: &str) -> String {
+pub(super) fn explain(session: &mut Session, sql: &str) -> String {
     let parsed = super::super::parse(sql.as_bytes(), session.compile_settings()).unwrap();
     let crate::Statement::Select { query: source, .. } = parsed.classify().ok().unwrap() else {
         panic!("expected SELECT")
@@ -262,6 +262,8 @@ fn analyzed_join_uses_the_smaller_driver_and_preserves_outer_joins() {
         assert!(explain(s, sql).contains("TABLE SCAN on orders"));
         check(s, sql, &[8, 9, 7]);
         query(s, "ANALYZE orders").unwrap();
+        assert!(explain(s, sql).contains("TABLE SCAN on orders"));
+        check(s, sql, &[8, 9, 7]);
         query(s, "ANALYZE buyers").unwrap();
         let plan = explain(s, sql);
         assert!(
@@ -316,5 +318,80 @@ fn reordered_slots_retain_residuals_and_output_identity() {
         assert!(query(s, &sql.replace("b.region=9", "b.region=8"))
             .unwrap()
             .is_empty());
+    });
+}
+
+#[test]
+fn inner_on_filter_reaches_the_original_driver() {
+    with_tables(|s| {
+        for filter in ["AND b.id=1", "WHERE b.id=1"] {
+            let sql = format!(
+                "SELECT o.id FROM buyers b JOIN orders o ON b.id=o.buyer {filter} ORDER BY o.id"
+            );
+            let plan = explain(s, &sql);
+            assert!(
+                plan.contains("PRIMARY KEY LOOKUP on buyers") && plan.contains("INDEX PROBE"),
+                "{plan}"
+            );
+            check(s, &sql, &[1, 2, 3, 4]);
+        }
+        check(s, "SELECT b.id FROM buyers b LEFT JOIN orders o ON b.id=o.buyer AND b.id=1 WHERE o.id IS NULL ORDER BY b.id", &[2, 3]);
+    });
+}
+
+#[test]
+fn included_columns_do_not_weaken_unique_lookups() {
+    with_tables(|s| {
+        for sql in [
+            "CREATE TABLE items(id INT PRIMARY KEY, grp INT, code INT, extra INT)",
+            "CREATE INDEX items_grp ON items(grp)",
+            "CREATE UNIQUE INDEX items_cover ON items(code) INCLUDE(extra)",
+            "INSERT INTO items VALUES(1,1,10,3),(2,1,11,4)",
+        ] {
+            query(s, sql).unwrap();
+        }
+        let sql = "SELECT id FROM items WHERE grp=1 AND code=11";
+        let plan = explain(s, sql);
+        assert!(plan.contains("items_cover"), "{plan}");
+        check(s, sql, &[2]);
+    });
+}
+
+#[test]
+fn signed_lookup_covers_keys_in_primary_order() {
+    with_tables(|s| {
+        for sql in [
+            "CREATE TABLE events(payload INT, grp INT, id INT PRIMARY KEY)",
+            "CREATE INDEX events_grp ON events(grp)",
+            "INSERT INTO events VALUES(8,7,2),(9,7,-3),(10,NULL,1),(11,7,0),(12,8,4)",
+        ] {
+            query(s, sql).unwrap();
+        }
+        let sql = "SELECT id AS k FROM events WHERE grp=7 ORDER BY k";
+        let plan = explain(s, sql);
+        assert!(
+            plan.contains("INDEX ONLY LOOKUP") && !plan.contains("Sort"),
+            "{plan}"
+        );
+        check(s, sql, &[-3, 0, 2]);
+        check(
+            s,
+            "SELECT grp FROM events WHERE grp=7 AND id<2 ORDER BY id",
+            &[7, 7],
+        );
+        check(
+            s,
+            "SELECT id FROM events WHERE grp=7 ORDER BY id DESC LIMIT 2",
+            &[2, 0],
+        );
+        let other = "SELECT payload FROM events WHERE grp=7 ORDER BY id";
+        assert!(explain(s, other).contains("SECONDARY INDEX LOOKUP"));
+        check(s, other, &[9, 11, 8]);
+        let residual = "SELECT id FROM events WHERE grp=7 AND payload=9";
+        assert!(!explain(s, residual).contains("INDEX ONLY"));
+        check(s, residual, &[-3]);
+        query(s, "UPDATE events SET grp=7 WHERE id=1").unwrap();
+        query(s, "DELETE FROM events WHERE id=0").unwrap();
+        check(s, sql, &[-3, 1, 2]);
     });
 }

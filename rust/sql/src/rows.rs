@@ -631,6 +631,7 @@ impl ReadCatalog for &Access<'_> {
                 let (rank, value) = match_column(IndexColumn {
                     id: i.column,
                     unique: i.unique_column,
+                    signed: i.encoding == row_store::IndexEncoding::Signed,
                     use_range: prefer_index && i.encoding == row_store::IndexEncoding::Signed,
                 })?;
                 Some((rank, i.oid, value))

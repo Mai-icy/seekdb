@@ -31,6 +31,7 @@ pub enum Rank {
 pub struct IndexColumn {
     pub id: u64,
     pub unique: bool,
+    pub signed: bool,
     pub use_range: bool,
 }
 
