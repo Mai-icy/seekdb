@@ -19,7 +19,7 @@ mod lower;
 mod query;
 
 pub use lower::{ColumnDefault, LoweredQuery, LoweredWrite, LoweringError, WriteColumn};
-pub use query::{generate, ColumnOrigin, ColumnOrigins, JoinStats, PlanCatalog, ScanTable};
+pub use query::{generate, ColumnOrigin, ColumnOrigins, PlanCatalog, ScanTable};
 
 use ::query::BoundWrite;
 use executor::plan::PrimaryKeySelection;

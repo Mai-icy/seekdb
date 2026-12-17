@@ -14,7 +14,7 @@
 
 //! Lower a logical query block against the statement's authorized storage handles.
 
-mod reorder;
+use optimizer::join::JoinStats;
 
 use optimizer::access::{IndexColumn, Rank};
 use query::{RelationRef, FulltextMatch, RelationIndex};
@@ -56,12 +56,6 @@ pub struct ScanTable<T> {
     pub origin: ColumnOrigin,
     pub ordinary: bool,
     pub fulltext: bool,
-}
-
-pub struct JoinStats {
-    pub primary: u64,
-    pub rows: Option<f64>,
-    pub indexes: Vec<u64>,
 }
 
 pub trait PlanCatalog {
@@ -412,9 +406,11 @@ fn generate_block<'sql, C: PlanCatalog>(
     }
     if let LogicalPlan::Filter { input, predicates } = node {
         spec.filter = predicates;
-        access::optimize_filters(&mut spec.filter);
         node = *input;
     }
+    let layout = access::PIPELINE.optimize_block(
+        &mut node, &mut spec.filter, parent.is_empty(), |source| catalog.join_stats(source),
+    )?;
     if !parent.is_empty() {
         // The child receives the completed FROM prefix, just like a scalar
         // subquery. Bind it before evaluating local filters and aggregates.
@@ -491,13 +487,10 @@ fn generate_block<'sql, C: PlanCatalog>(
         LogicalPlan::Join { .. } | LogicalPlan::FunctionScan { .. } => {
             if access::match_predicate(&spec.filter).is_some() {return Err(Unsupported.into());}
             let mut parameters = Default::default();
-            let order = reorder::apply(&mut node, &mut spec.filter, catalog)?;
             let (root, slots, mut origins) = join_inputs(node, &[], &mut spec.filter, catalog, &mut parameters)?;
             let mut lowering = Lowering::join(slots.iter().map(Vec::as_slice).collect());
-            if !order.is_empty() {
-                for p in &mut spec.filter { reorder::remap(p, &order); }
-                let mut positions = vec![0; order.len()];
-                for (pos, &id) in order.iter().enumerate() { positions[id] = pos; }
+            if let Some(layout) = layout {
+                let positions = layout.restore(&mut spec.filter);
                 origins = positions.iter().map(|&pos| origins[pos].clone()).collect();
                 lowering = lowering.with_relation_positions(positions);
             }
@@ -625,13 +618,13 @@ fn scan<C: PlanCatalog>(
     };
     Ok(
         match access::read_access(&spec.filter, input.origin.primary_key, policy, |primary, base_rank, width| {
-            let candidate = catalog.index(&input.handle, primary, allowed, |column| {
-                access::index_search_key(&spec.filter, column).map(|(rank, key)| (rank, (rank, key)))
-            })?;
-            let Some((storage, (rank, key))) = candidate else { return Ok::<_, C::Error>(None) };
-            let choose = !matches!(policy, IndexPolicy::Automatic)
-                || optimizer::cost::prefer_index(base_rank, width, rank, catalog.scan_rows(&input.handle)?);
-            Ok(choose.then_some((storage, key)))
+            let automatic = matches!(policy, IndexPolicy::Automatic);
+            let rows = if automatic { catalog.scan_rows(&input.handle)? } else { None };
+            catalog.index(&input.handle, primary, allowed, |column| {
+                access::index_search_key(&spec.filter, column).filter(|(rank, _)| {
+                    !automatic || optimizer::cost::prefer_index(base_rank, width, *rank, rows)
+                })
+            })
         })?
         .ok_or(Unsupported)?
         {

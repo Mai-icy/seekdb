@@ -14,6 +14,8 @@
 
 //! Schedule local rewrites of bound filter predicates.
 
+pub use crate::reorder::Layout;
+use crate::{join::JoinStats, LogicalPlan};
 use query::Predicate;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -40,6 +42,22 @@ impl Pipeline {
     pub fn new(mut rules: Vec<&'static dyn Rule>) -> Self {
         rules.sort_by_key(|rule| rule.order());
         Self { rules }
+    }
+
+    /// Apply local rules before search. Correlated scopes keep their
+    /// binding order. Planning never takes ownership of a storage handle.
+    pub fn optimize_block<E>(
+        &self,
+        node: &mut LogicalPlan<'_>,
+        filters: &mut Vec<Predicate>,
+        independent: bool,
+        lookup: impl Fn(&query::RelationRef<'_>) -> Result<Option<JoinStats>, E>,
+    ) -> Result<Option<Layout>, E> {
+        self.run(filters);
+        if independent && matches!(node, LogicalPlan::Join { .. }) {
+            return crate::reorder::apply(self, node, filters, lookup);
+        }
+        Ok(None)
     }
 
     /// Each predicate is independent. Limit retries even for conflicting rules.

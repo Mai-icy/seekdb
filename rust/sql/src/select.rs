@@ -540,13 +540,13 @@ impl<C: ReadCatalog> PlanCatalog for StorageCatalog<'_, C> {
         self.catalog.estimated_rows(table)
     }
 
-    fn join_stats(&self, source: &RelationRef<'_>) -> error::Result<Option<codegen::JoinStats>> {
+    fn join_stats(&self, source: &RelationRef<'_>) -> error::Result<Option<optimizer::join::JoinStats>> {
         // Search must not remove a binding or open a candidate's storage.
         let Some(table) = self.tables.iter().find(|t| t.columns.id == source.id && t.columns.version == source.version)
             else { return Ok(None) };
         let Some(primary) = table.primary_key else { return Ok(None) };
         if !table.ordinary_columns { return Ok(None); }
-        Ok(Some(codegen::JoinStats {
+        Ok(Some(optimizer::join::JoinStats {
             primary,
             rows: self.catalog.estimated_rows(&table.handle)?,
             indexes: self.catalog.indexed_columns(&table.handle)?,

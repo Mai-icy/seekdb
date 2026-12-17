@@ -25,7 +25,8 @@ use executor::plan::{PrimaryKeyOperand, PrimaryKeySelection};
 use query::{BoundParameter, ColumnRef, Comparison, Expr, Predicate, RelationIndex, Var};
 use values::ScalarValue;
 use optimizer::access::{IndexColumn, Rank};
-use optimizer::pipeline::{Phase, Pipeline, Rule};
+use optimizer::pipeline::Pipeline;
+use optimizer::rules::{ColumnOnLeft, FoldIntegerKeys};
 use std::sync::LazyLock;
 
 pub(super) enum AccessStrategy<I> {
@@ -56,6 +57,7 @@ pub(super) fn read_access<I, E>(
     let rank = if matches!(policy, IndexPolicy::Automatic) {
         match &base {
             PrimaryKeySelection::Point(_) => return Ok(Some(AccessStrategy::Base(base))),
+            PrimaryKeySelection::Full if filter.is_empty() => return Ok(Some(AccessStrategy::Base(base))),
             PrimaryKeySelection::Full => Rank::FullScan,
             // Only an equality can outrank a primary range.
             _ if !filter.iter().any(|p| matches!(p, Predicate::Compare { operator: Comparison::Eq, .. })) =>
@@ -86,129 +88,13 @@ pub(super) fn read_access<I, E>(
     })
 }
 
-pub(super) fn optimize_filters(filters: &mut [Predicate]) {
-    static PIPELINE: LazyLock<Pipeline> =
-        LazyLock::new(|| Pipeline::new(vec![&FoldIntegerKeys, &ColumnOnLeft]));
-    PIPELINE.run(filters);
+// The expression evaluator stays on the codegen side of the crate boundary.
+fn evaluate_integer(expr: &Expr) -> Option<i64> {
+    crate::row_expression(expr, &[]).ok()?.evaluate(&[]).ok()?.as_i64().ok()?
 }
 
-/// Fold only literal integer arithmetic in search predicates. Use the bound
-/// operation (which can differ from its SQL spelling) and the executor's
-/// overflow rules. Failed evaluations must remain at their original site.
-struct FoldIntegerKeys;
-
-impl Rule for FoldIntegerKeys {
-    fn order(&self) -> (Phase, u8) {
-        (Phase::Simplify, 0)
-    }
-
-    fn apply(&self, predicate: &mut Predicate) -> bool {
-        fn constant(expr: &Expr) -> bool {
-            use sql_types::postgres::routines::{Arithmetic, Implementation};
-            match expr {
-                Expr::SignedInteger { .. } => true,
-                Expr::Negate(input) => constant(input),
-                Expr::Arithmetic(op) => {
-                    matches!(
-                        op.operator,
-                        query::ArithmeticOperator::Add
-                            | query::ArithmeticOperator::Subtract
-                            | query::ArithmeticOperator::Multiply
-                    ) && constant(&op.left)
-                        && constant(&op.right)
-                }
-                Expr::Call {
-                    function, operands, ..
-                } => {
-                    matches!(
-                        function.implementation(),
-                        Some(Implementation::Arithmetic(
-                            Arithmetic::Add | Arithmetic::Subtract | Arithmetic::Multiply
-                        ))
-                    ) && operands.iter().all(constant)
-                }
-                _ => false,
-            }
-        }
-        let Predicate::Compare {
-            left,
-            right,
-            comparison_type: query::ComparisonType::Value,
-            ..
-        } = predicate
-        else {
-            return false;
-        };
-        let expr = match (left, right) {
-            (Expr::Column(_), value) | (value, Expr::Column(_)) => value,
-            _ => return false,
-        };
-        if matches!(expr, Expr::SignedInteger { .. })
-            || !constant(expr)
-            || !expr
-                .try_return_type()
-                .is_some_and(|t| t.is_signed_integer())
-        {
-            return false;
-        }
-        let Ok(program) = crate::row_expression(expr, &[]) else {
-            return false;
-        };
-        let Ok(result) = program.evaluate(&[]) else {
-            return false;
-        };
-        let Ok(Some(value)) = result.as_i64() else {
-            return false;
-        };
-        let precision = value.unsigned_abs().checked_ilog10().unwrap_or(0) as i16 + 1;
-        let literal = Expr::SignedInteger {
-            value,
-            precision,
-            length: precision + i16::from(value < 0),
-        };
-        if expr.sql_type() == literal.sql_type() {
-            *expr = literal;
-            return true;
-        }
-        false
-    }
-}
-
-/// Only exchange an integer literal with a signed integer column. The resolved
-/// comparison determines direction, regardless of the operator's SQL spelling.
-struct ColumnOnLeft;
-
-impl Rule for ColumnOnLeft {
-    fn order(&self) -> (Phase, u8) {
-        (Phase::Normalize, 0)
-    }
-
-    fn apply(&self, predicate: &mut Predicate) -> bool {
-        let Predicate::Compare {
-            operator,
-            comparison_type: query::ComparisonType::Value,
-            left,
-            right,
-        } = predicate
-        else {
-            return false;
-        };
-        if !matches!(left, Expr::SignedInteger { .. })
-            || !matches!(right, Expr::Column(c) if c.descriptor().sql_type.is_signed_integer())
-        {
-            return false;
-        }
-        *operator = match *operator {
-            Comparison::Lt => Comparison::Gt,
-            Comparison::Le => Comparison::Ge,
-            Comparison::Gt => Comparison::Lt,
-            Comparison::Ge => Comparison::Le,
-            same @ (Comparison::Eq | Comparison::Ne | Comparison::NullSafeEq) => same,
-        };
-        std::mem::swap(left, right);
-        true
-    }
-}
+pub(super) static PIPELINE: LazyLock<Pipeline> =
+    LazyLock::new(|| Pipeline::new(vec![&FoldIntegerKeys(evaluate_integer), &ColumnOnLeft]));
 
 fn equalities(filter: &[Predicate], id: u64) -> impl Iterator<Item = (&Var, &Expr)> {
     filter
@@ -296,6 +182,7 @@ pub(super) fn read_primary(filter: &[Predicate], key: Option<u64>) -> PrimaryKey
         return base;
     }
     match key.and_then(|id| optimizer::access::signed_range(filter, id)) {
+        Some((lower, upper)) if lower == upper => PrimaryKeySelection::Point(PrimaryKeyOperand::Signed(lower)),
         Some((lower, upper)) => PrimaryKeySelection::Range {
             lower: PrimaryKeyOperand::Signed(lower),
             upper: PrimaryKeyOperand::Signed(upper),
@@ -422,12 +309,12 @@ mod tests {
             })),
             right: column.clone(),
         }];
-        optimize_filters(&mut filters);
+        PIPELINE.run(&mut filters);
         assert!(matches!(&filters[0], Predicate::Compare {
             operator: Comparison::Gt, left, right: Expr::SignedInteger { value: -2, .. }, ..
         } if left == &column));
         let once = filters.clone();
-        optimize_filters(&mut filters);
+        PIPELINE.run(&mut filters);
         assert!(once == filters);
     }
 

@@ -14,7 +14,13 @@
 
 //! Bounded left-deep search for reorderable inner equijoins.
 
-const MAX: usize = 6;
+pub struct JoinStats {
+    pub primary: u64,
+    pub rows: Option<f64>,
+    pub indexes: Vec<u64>,
+}
+
+pub(crate) const MAX: usize = 6;
 
 #[derive(Clone, Copy)]
 pub struct Input {

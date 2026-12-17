@@ -45,8 +45,8 @@ pub fn estimate(path: Rank, rows: f64, width: Option<u64>) -> Estimate {
     }
 }
 
-/// Index candidates have identical per-row costs, so the existing rank
-/// orders them by expected matches. Compare the winner to the base scan.
+/// Compare each eligible index to the base scan. Index candidates share
+/// the same per-row cost and are ranked by expected matches.
 pub fn prefer_index(base: Rank, width: Option<u64>, index: Rank, rows: Option<f64>) -> bool {
     if width == Some(0) {
         return false;

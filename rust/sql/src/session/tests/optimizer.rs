@@ -41,15 +41,19 @@ fn explain(session: &mut Session, sql: &str) -> String {
     let access = session.read_access().unwrap();
     let plan =
         super::super::compile_read(&access, source, crate::catalog::Parameters::Simple).unwrap();
-    let table = plan
-        .explain(|_| b"idx")
-        .map(|scan| access.resolve(scan.table).unwrap());
+    let bindings = access.bindings.borrow();
     plan.explain_extended(
-        |_| b"t",
+        |id| {
+            bindings
+                .iter()
+                .find(|b| b.table.version() == id.version)
+                .map_or(&b"virtual"[..], |b| b.table.name.as_bytes())
+        },
         |oid| {
-            table
-                .as_ref()
-                .and_then(|t| t.indexes().iter().find(|i| i.oid == *oid))
+            bindings
+                .iter()
+                .flat_map(|b| b.table.indexes())
+                .find(|i| i.oid == *oid)
                 .map_or(&b"idx"[..], |i| i.name.as_slice())
         },
     )
@@ -101,6 +105,13 @@ fn sort_elision_requires_a_single_row() {
         let plan = explain(s, single);
         assert!(!plan.contains("Sort"), "{plan}");
         check(s, single, &[1]);
+        let exact = "SELECT id FROM orders WHERE id > 3 AND id < 5 ORDER BY buyer DESC";
+        let plan = explain(s, exact);
+        assert!(
+            plan.contains("PRIMARY KEY LOOKUP") && !plan.contains("Sort"),
+            "{plan}"
+        );
+        check(s, exact, &[4]);
         let multi = "SELECT id FROM orders WHERE buyer=1 ORDER BY id DESC LIMIT 2";
         assert!(explain(s, multi).contains("Sort"));
         check(s, multi, &[4, 3]);
@@ -199,6 +210,9 @@ fn analyze_changes_scan_cost_without_changing_results() {
         let tiny = explain(s, sql);
         assert!(tiny.contains("TABLE SCAN"), "{tiny}");
         check(s, sql, &[5]);
+        query(s, "SET enable_seqscan = off").unwrap();
+        assert!(explain(s, sql).contains("orders_buyer"));
+        query(s, "SET enable_seqscan = on").unwrap();
         let rows = (7..=128)
             .map(|i| format!("({i},8,1)"))
             .collect::<Vec<_>>()
@@ -238,5 +252,69 @@ fn inner_join_can_start_from_the_last_table() {
             ]]
         );
         check(s, "SELECT b.id FROM buyers b JOIN orders o ON b.id=o.buyer JOIN shipments s ON o.id=s.item WHERE s.id=13", &[]);
+    });
+}
+
+#[test]
+fn analyzed_join_uses_the_smaller_driver_and_preserves_outer_joins() {
+    with_tables(|s| {
+        let sql = "SELECT b.region FROM orders o JOIN buyers b ON o.id=b.id ORDER BY o.id";
+        assert!(explain(s, sql).contains("TABLE SCAN on orders"));
+        check(s, sql, &[8, 9, 7]);
+        query(s, "ANALYZE orders").unwrap();
+        query(s, "ANALYZE buyers").unwrap();
+        let plan = explain(s, sql);
+        assert!(
+            plan.contains("TABLE SCAN on buyers") && plan.contains("PRIMARY KEY PROBE on orders"),
+            "{plan}"
+        );
+        check(s, sql, &[8, 9, 7]);
+        let outer = "SELECT o.id FROM orders o LEFT JOIN buyers b ON o.id=b.id WHERE b.id IS NULL ORDER BY o.id";
+        assert!(explain(s, outer).contains("TABLE SCAN on orders"));
+        check(s, outer, &[4, 5, 6]);
+        let same =
+            "SELECT a.id FROM orders a JOIN orders b ON a.buyer=b.buyer WHERE b.id=2 ORDER BY a.id";
+        assert!(explain(s, same).contains("TABLE SCAN on orders"));
+        check(s, same, &[1, 2, 3, 4]);
+    });
+}
+
+#[test]
+fn reordered_slots_retain_residuals_and_output_identity() {
+    with_tables(|s| {
+        query(s, "CREATE TABLE shipments(id INT PRIMARY KEY, item INT)").unwrap();
+        query(s, "INSERT INTO shipments VALUES (11,5),(12,2)").unwrap();
+        // Physical order is s,o,b, not its inverse b,s,o.
+        let sql = "SELECT o.id,b.region,s.id FROM orders o JOIN buyers b ON o.buyer=b.id JOIN shipments s ON o.id=s.item AND 10+1=s.id WHERE b.region=9 ORDER BY o.region";
+        let mut origins = Vec::new();
+        s.query(sql.as_bytes(), None, false, |columns, _, _| {
+            origins = columns
+                .iter()
+                .map(|c| (c.original_table.clone(), c.primary_key))
+                .collect();
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(
+            origins,
+            [
+                (b"orders".to_vec(), true),
+                (b"buyers".to_vec(), false),
+                (b"shipments".to_vec(), true)
+            ]
+        );
+        let plan = explain(s, sql);
+        assert!(plan.contains("PRIMARY KEY LOOKUP on shipments"), "{plan}");
+        assert_eq!(
+            query(s, sql).unwrap(),
+            [vec![
+                ScalarValue::integer(5),
+                ScalarValue::integer(9),
+                ScalarValue::integer(11)
+            ]]
+        );
+        assert!(query(s, &sql.replace("b.region=9", "b.region=8"))
+            .unwrap()
+            .is_empty());
     });
 }

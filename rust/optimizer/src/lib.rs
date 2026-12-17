@@ -18,6 +18,8 @@ pub mod access;
 pub mod cost;
 pub mod join;
 pub mod pipeline;
+mod reorder;
+pub mod rules;
 mod logical_plan;
 
 pub use logical_plan::{LogicalPlan, RowLimit, ScalarProbe, SubqueryTest, Unsupported};

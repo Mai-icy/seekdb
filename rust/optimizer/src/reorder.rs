@@ -15,16 +15,33 @@
 //! Reorder only independently bound, connected integer equijoins.
 //! Search borrows metadata. The winning order consumes each binding once.
 
-use super::{LogicalPlan, PlanCatalog};
-use optimizer::join::{self, Edge, Input};
+use crate::join::{self, Edge, Input, JoinStats};
+use crate::pipeline::Pipeline;
+use crate::LogicalPlan;
 use query::{ColumnRef, Comparison, ComparisonType, Expr, JoinKind, Predicate, RelationIndex};
 
-/// Maps physical slots to logical relation numbers. An empty map is identity.
-pub(super) fn apply<C: PlanCatalog>(
+/// Both directions are needed because early filters use physical order,
+/// while the final projection and column origins retain SQL identities.
+pub struct Layout {
+    order: Vec<usize>,
+    positions: Vec<usize>,
+}
+
+impl Layout {
+    pub fn restore(self, remaining: &mut [Predicate]) -> Vec<usize> {
+        for p in remaining {
+            remap(p, &self.order);
+        }
+        self.positions
+    }
+}
+
+pub(super) fn apply<E>(
+    pipeline: &Pipeline,
     mut node: &mut LogicalPlan<'_>,
     filters: &mut Vec<Predicate>,
-    catalog: &C,
-) -> Result<Vec<usize>, C::Error> {
+    lookup: impl Fn(&query::RelationRef<'_>) -> Result<Option<JoinStats>, E>,
+) -> Result<Option<Layout>, E> {
     let mut scans = Vec::new();
     let mut clauses = Vec::new();
     while let LogicalPlan::Join {
@@ -34,36 +51,39 @@ pub(super) fn apply<C: PlanCatalog>(
         conditions,
     } = node
     {
-        if scans.len() == 5 {
-            return Ok(Vec::new());
+        if scans.len() + 1 == join::MAX {
+            return Ok(None);
         }
         scans.push(&mut **right);
         clauses.push(conditions);
         node = left;
     }
     if scans.is_empty() {
-        return Ok(Vec::new());
+        return Ok(None);
     }
     scans.push(node);
     scans.reverse();
     clauses.reverse();
 
+    for clause in &mut clauses {
+        pipeline.run(clause);
+    }
     let mut stats = Vec::new();
     let mut seen = Vec::new();
     for (id, scan) in scans.iter().enumerate() {
         let LogicalPlan::Scan { relation, table } = &**scan else {
-            return Ok(Vec::new());
+            return Ok(None);
         };
         if relation.0 != id || table.index_hints.is_some() {
-            return Ok(Vec::new());
+            return Ok(None);
         }
         // StorageCatalog consumes equal table IDs in binding order.
         if seen.contains(&table.id) {
-            return Ok(Vec::new());
+            return Ok(None);
         }
         seen.push(table.id);
-        let Some(info) = catalog.join_stats(table)? else {
-            return Ok(Vec::new());
+        let Some(info) = lookup(table)? else {
+            return Ok(None);
         };
         stats.push(info);
     }
@@ -83,17 +103,17 @@ pub(super) fn apply<C: PlanCatalog>(
             comparison_type: ComparisonType::Value,
         } = p
         else {
-            return Ok(Vec::new());
+            return Ok(None);
         };
         let Expr::Column(ColumnRef::Column(a)) = left else {
-            return Ok(Vec::new());
+            return Ok(None);
         };
         let Some(aid) = a.catalog_id() else {
-            return Ok(Vec::new());
+            return Ok(None);
         };
         let i = a.relation.0;
         if i >= stats.len() || !a.column_type.sql_type.is_signed_integer() {
-            return Ok(Vec::new());
+            return Ok(None);
         }
         let a_primary = stats[i].primary == aid.0;
         match right {
@@ -105,11 +125,11 @@ pub(super) fn apply<C: PlanCatalog>(
                     && a.column_type.sql_type == b.column_type.sql_type =>
             {
                 let Some(bid) = b.catalog_id() else {
-                    return Ok(Vec::new());
+                    return Ok(None);
                 };
                 let j = b.relation.0;
                 if j == i || j >= stats.len() {
-                    return Ok(Vec::new());
+                    return Ok(None);
                 }
                 edges.push(Edge {
                     left: i,
@@ -120,11 +140,11 @@ pub(super) fn apply<C: PlanCatalog>(
                     right_indexed: stats[j].indexes.contains(&bid.0),
                 });
             }
-            _ => return Ok(Vec::new()),
+            _ => return Ok(None),
         }
     }
     let Some(order) = join::order(&inputs, &edges) else {
-        return Ok(Vec::new());
+        return Ok(None);
     };
     let mut positions = vec![0; order.len()];
     let mut tables: Vec<_> = scans
@@ -158,12 +178,12 @@ pub(super) fn apply<C: PlanCatalog>(
             clauses[last - 1].push(p);
         }
     }
-    Ok(order)
+    Ok(Some(Layout { order, positions }))
 }
 
 /// All operands have been checked above. A WHERE predicate may survive
 /// join lowering and then needs its original logical identity again.
-pub(super) fn remap(predicate: &mut Predicate, mapping: &[usize]) -> usize {
+fn remap(predicate: &mut Predicate, mapping: &[usize]) -> usize {
     let mut last = 0;
     if let Predicate::Compare { left, right, .. } = predicate {
         for expr in [left, right] {
