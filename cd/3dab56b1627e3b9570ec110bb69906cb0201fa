@@ -1,0 +1,30 @@
+Cargo.lock
+  h_7188249216513d 912-913,915,919
+rust/codegen/src/access.rs
+  h_7188249216513d 23-24,27,75
+rust/codegen/src/lib.rs
+  h_7188249216513d 25
+rust/codegen/src/lower/write.rs
+  h_7188249216513d 17,50
+rust/optimizer/Cargo.toml
+  h_7188249216513d 12-17
+rust/optimizer/src/access.rs
+  h_7188249216513d 1-256
+rust/optimizer/src/lib.rs
+  h_7188249216513d 17
+rust/sql/src/session/copy.rs
+  h_7188249216513d 194
+rust/sql/src/write.rs
+  h_7188249216513d 120-122
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "cd3dab56b1627e3b9570ec110bb69906cb0201fa",
+  "prompts": {},
+  "humans": {
+    "h_7188249216513d": {
+      "author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}
