@@ -468,6 +468,32 @@ pub fn prepare_select<C: ReadCatalog>(
 }
 
 impl<C: ReadCatalog> AnalyzedSelect<'_, C> {
+    fn rewrite(&mut self) -> error::Result<()> {
+        let Self { query: bound, views, catalog, tables, .. } = self;
+        if let [table] = tables.as_slice() {
+            if views.is_empty() && bound.relations.len() == 1 && bound.subqueries.is_empty()
+                && bound.common_tables.is_empty() && bound.set.is_none() && !bound.filter.is_empty() {
+                catalog.restrict_scan(&table.handle, &bound.filter)?;
+            }
+        }
+        if !views.is_empty() {
+            let mut checks = ColumnChecks::default();
+            crate::REWRITER.expand_views(bound, views, |reference, parent| {
+                match catalog.stored_source(reference, parent, &mut checks)? {
+                    ReadSource::Base(table) => {
+                        tables.push(table.authorize(catalog)?);
+                        Ok(None)
+                    }
+                    ReadSource::View(query) => Ok(Some(query)),
+                }
+            })?;
+            checks.enforce(bound)?;
+        }
+        rewrite::expand_virtuals(bound, tables.iter().map(|table| (table.columns.id, &table.virtuals)));
+        rewrite::query(bound);
+        Ok(())
+    }
+
     pub(crate) fn plan(self, resolver: ::catalog::Resolver<'_, '_>) -> error::Result<CompiledQuery<C::Table, C::Index>> {
         plan_observing_rewrite(resolver, self, |_| Ok(()))
     }
@@ -501,59 +527,20 @@ pub(crate) struct PlannedSelect<'sql, T, I> {
 
 /// Stop at a fully selected plan. Codegen only needs aggregate definitions from the resolver.
 pub(crate) fn optimize_select<'sql, C: ReadCatalog>(
-    analyzed: AnalyzedSelect<'sql, C>,
+    mut analyzed: AnalyzedSelect<'sql, C>,
     optimizer: &optimizer::Optimizer,
     observe: impl FnOnce(&query::Query<'_>) -> error::Result<()>,
 ) -> error::Result<PlannedSelect<'sql, C::Table, C::Index>> {
+    analyzed.rewrite()?;
     let AnalyzedSelect {
-        query: mut bound,
+        query: bound,
         views,
         mut catalog,
-        mut tables,
+        tables,
         parallel,
         timeout_hint_us,
     } = analyzed;
-    if let [table] = tables.as_slice() {
-        if views.is_empty() && bound.relations.len() == 1 && bound.subqueries.is_empty()
-            && bound.common_tables.is_empty() && bound.set.is_none() && !bound.filter.is_empty() {
-            catalog.restrict_scan(&table.handle, &bound.filter)?;
-        }
-    }
     let expanded = !views.is_empty();
-    if expanded {
-        let mut references = 0usize;
-        let mut checks = ColumnChecks::default();
-        rewrite::expand::<error::Error>(&mut bound, &mut |reference, stack| {
-            if stack.is_empty() && !views.contains(&reference.id) {
-                return Ok(None);
-            }
-            if stack.contains(&reference.id) {
-                return Err(sql_error::Diagnostic::error(
-                    sql_error::SqlState::INVALID_RECURSION,
-                    "infinite recursion detected in rules for relation",
-                )
-                .into());
-            }
-            references += 1;
-            if stack.len() >= 32 || references > 4096 {
-                return Err(sql_error::Diagnostic::error(
-                    sql_error::SqlState::PROGRAM_LIMIT_EXCEEDED,
-                    "view nesting limit exceeded",
-                )
-                .into());
-            }
-            match catalog.stored_source(reference, stack.last().copied(), &mut checks)? {
-                ReadSource::Base(table) => {
-                    tables.push(table.authorize(&mut catalog)?);
-                    Ok(None)
-                }
-                ReadSource::View(query) => Ok(Some(query)),
-            }
-        })?;
-        checks.enforce(&bound)?;
-    }
-    rewrite::expand_virtuals(&mut bound, tables.iter().map(|table| (table.columns.id, &table.virtuals)));
-    rewrite::query(&mut bound);
     observe(&bound)?;
     let requires_transaction = bound.requires_transaction();
     let mut storage = StorageCatalog { catalog: &mut catalog, tables };

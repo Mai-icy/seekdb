@@ -15,6 +15,7 @@
 use super::{Expr, Predicate};
 use ::sql_types::SqlType;
 
+#[derive(Clone)]
 pub enum AssignmentValue {
     Default,
     Scalar(Expr),
