@@ -1,0 +1,22 @@
+rust/optimizer/README.md
+  s_448d4abcaebd32::t_f5577320c13d4d 13,21,150-152,156,194-195,204-205,295-303,311-320,330-332
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "7ffd2ecbb7c28f0bcaa01edba569cfd47cab6389",
+  "prompts": {},
+  "sessions": {
+    "s_448d4abcaebd32": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282cb-8501-7d83-b82e-64eaceba16c4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_f5577320c13d4d": 3
+  }
+}
