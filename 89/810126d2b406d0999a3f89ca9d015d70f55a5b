@@ -1,0 +1,33 @@
+Cargo.lock
+  s_d42133dcdf709c::t_ac2eae28661110 911
+rust/codegen/src/access.rs
+  s_d42133dcdf709c::t_53eddc3de35bac 25,27-28
+rust/codegen/src/lib.rs
+  s_d42133dcdf709c::t_057b3baaf51e31 24
+rust/codegen/src/lower/write.rs
+  s_d42133dcdf709c::t_be7c5992eb9f3c 17,50
+rust/optimizer/Cargo.toml
+  s_d42133dcdf709c::t_6f5411f6b11997 12
+rust/optimizer/src/access.rs
+  s_d42133dcdf709c::t_57489cb2b7aee5 17-18,111-239
+rust/sql/src/session/copy.rs
+  s_d42133dcdf709c::t_9166f4c5af10dd 194
+rust/sql/src/write.rs
+  s_d42133dcdf709c::t_c776ec0646bc25 120-122
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "89810126d2b406d0999a3f89ca9d015d70f55a5b",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}
