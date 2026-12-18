@@ -1,0 +1,45 @@
+rust/codegen/src/lib.rs
+  s_d42133dcdf709c::t_c5084502d581ed 15,21
+rust/codegen/src/lower.rs
+  s_d42133dcdf709c::t_2ad8c10a93a78e 29,31,320
+rust/codegen/src/lower/expression.rs
+  s_d42133dcdf709c::t_c378550c523898 88-106,117,126-133,137-141,144,153,312
+rust/codegen/src/query.rs
+  s_d42133dcdf709c::t_6b7f3f512316fc 15,17,19-23,25,27-28,40-41,47-48,51-52,54-59,70-76,93-94,99,105-108,110-117,121-125,127-135,137-149,152-155,157-160,162-163,167-177,183-185,194-197,200-204,208,210-222,233-234,237-239,241,243,245-257,259,261-291,294-299,304-307,310-315,317,319-329,331-341,343,347-348,351-355,357-364,366-373,379-385,387-388,390,393-395,401-402,404,406,414,417-421,423,431,441,445-448,454,458,462,464-466,470-471
+rust/optimizer/Cargo.toml
+  s_d42133dcdf709c::t_6f5c8c849c5618 13-17
+rust/optimizer/src/access.rs
+  s_d42133dcdf709c::t_7905070839624b 112
+rust/optimizer/src/lib.rs
+  s_d42133dcdf709c::t_e701c069d61a76 19-22,34,59,70,294,327,404,414
+rust/optimizer/src/path.rs
+  s_d42133dcdf709c::t_d6e55f4f9389ca 20-22,28,31,33-36,38-42,46-49,55-63,69-78,84,91,97,117-121,133-137,140-142,182-185,199,205-208,211-213,215-218,221-226,238-239,242-329,332-341,347,352,369-377
+rust/optimizer/src/path/fulltext.rs
+  s_d42133dcdf709c::t_798b31b7d106e8 21
+rust/optimizer/src/plan.rs
+  s_d42133dcdf709c::t_c5edb24d0ec91c 1-155
+rust/optimizer/src/planner.rs
+  s_d42133dcdf709c::t_8fe066744ccc03 1-550
+rust/sql/src/select.rs
+  s_d42133dcdf709c::t_998ef3539a1117 21-24,33-36,475-496,549,551
+rust/sql/src/session/tests/optimizer.rs
+  s_d42133dcdf709c::t_9518d41f683be1 398-533
+rust/sql/src/session/tests/stored_query.rs
+  s_d42133dcdf709c::t_bbe91f2684c3b6 120
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "740da0d62ba300b4bdab34bd93a4ae811d92c61b",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}
