@@ -121,7 +121,8 @@ pub struct DependencyClosure<'a> {
 impl Writer<'_> {
     fn insert_rule_description(&self, rule: &Rewrite) -> Result<String, Error> {
         let view = self.read.require::<Class>(rule.ev_class)?;
-        Ok(format!("rule {} on view {}", quote(rule.rulename.clone()), quote(view.relname)))
+        let kind = if view.relkind == "v" { "view" } else { "table" };
+        Ok(format!("rule {} on {kind} {}", quote(rule.rulename.clone()), quote(view.relname)))
     }
 }
 
@@ -233,7 +234,7 @@ impl CatalogEdit<'_> {
                     let mut blockers = Vec::new();
                     for oid in rules {
                         let rule = writer.read.require::<Rewrite>(oid)?;
-                        if matches!(rule.ev_type.as_str(), "2" | "3") && !roots.contains_key(&ObjectAddress::relation(rule.ev_class)) {
+                        if rule.ev_type != "1" && !roots.contains_key(&ObjectAddress::relation(rule.ev_class)) {
                             blockers.push(crate::Dependent::from(writer.insert_rule_description(&rule)?));
                         }
                     }
@@ -250,7 +251,7 @@ impl CatalogEdit<'_> {
         for address in &order {
             if address.class_id == Rewrite::DEF.oid && !roots.contains_key(address) {
                 let rule = writer.read.require::<Rewrite>(address.object_id)?;
-                if matches!(rule.ev_type.as_str(), "2" | "3") && !order.contains(&ObjectAddress::relation(rule.ev_class)) {
+                if rule.ev_type != "1" && !order.contains(&ObjectAddress::relation(rule.ev_class)) {
                     let view = writer.read.require::<Class>(rule.ev_class)?;
                     self.lock_relation_path(view, catalog_storage::ObjectLockMode::AccessExclusive)?;
                 }
@@ -556,7 +557,7 @@ impl DependencyClosure<'_> {
             }
             if object.class_id == Rewrite::DEF.oid {
                 let rule = self.writer.read.require::<Rewrite>(object.object_id)?;
-                if matches!(rule.ev_type.as_str(), "2" | "3") && !self.selected.contains(&ObjectAddress::relation(rule.ev_class)) {
+                if rule.ev_type != "1" && !self.selected.contains(&ObjectAddress::relation(rule.ev_class)) {
                     tables.push(self.writer.insert_rule_description(&rule)?);
                 }
             }
@@ -841,8 +842,25 @@ impl DependencyClosure<'_> {
             }
             self.writer.remove_members(id, &removed)?;
         }
+        let mut rule_owners = BTreeSet::new();
         for object in self.order {
+            if object.class_id == Rewrite::DEF.oid {
+                let rule = self.writer.read.require::<Rewrite>(object.object_id)?;
+                if !self.selected.contains(&ObjectAddress::relation(rule.ev_class)) {
+                    rule_owners.insert(rule.ev_class);
+                }
+            }
             self.writer.remove_object(object)?;
+        }
+        for oid in rule_owners {
+            let snapshot = self.writer.tx.view()?;
+            let read = Reader { snapshot: snapshot.as_ref(), ..self.writer.read };
+            if read.children::<Rewrite>(Rewrite::RELATION_NAME_INDEX, oid)?.is_empty() {
+                let old = read.require::<Class>(oid)?;
+                let mut new = old.clone();
+                new.relhasrules = 0;
+                self.writer.change(Some(&old), Some(&new))?;
+            }
         }
         if !indexed.is_empty() || !removed_checks.is_empty() {
             let snapshot = self.writer.tx.view()?;
@@ -909,7 +927,7 @@ impl Writer<'_> {
             id if id == Rewrite::DEF.oid => {
                 let rule = self.read.require::<Rewrite>(oid)?;
                 self.remove(&rule)?;
-                if matches!(rule.ev_type.as_str(), "2" | "3") {
+                if rule.ev_type != "1" {
                     self.invalidate_relation(rule.ev_class)?;
                 }
             }

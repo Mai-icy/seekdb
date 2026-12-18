@@ -24,12 +24,22 @@ pub(super) struct ViewWrite {
     pub base_reads: Option<catalog::ColumnAccess>,
     pub views: Vec<WriteView>,
     pub actions: Vec<UpdateAction>,
+    pub rules: Vec<catalog::WriteRule>,
 }
 
 #[derive(Clone)]
 pub(crate) struct UpdateAction {
     pub target: Relation,
     pub slots: Vec<(usize, usize)>,
+}
+
+pub(super) fn event(kind: &WriteKind) -> sql_types::postgres::RuleEvent {
+    use sql_types::postgres::RuleEvent;
+    match kind {
+        WriteKind::Insert => RuleEvent::Insert,
+        WriteKind::Update => RuleEvent::Update,
+        WriteKind::Delete => RuleEvent::Delete,
+    }
 }
 
 pub(super) fn privilege(kind: &WriteKind) -> Privileges {
@@ -78,8 +88,7 @@ impl Access<'_> {
                     true,
                 )?;
                 let route = if relation.is_view() {
-                    if matches!(kind, WriteKind::Insert) && relation.insert_projection()?.is_some()
-                    {
+                    if relation.write_rules(event(kind))?.iter().any(|r| r.instead) {
                         return Err(sql_error::unsupported());
                     }
                     self.writable_view(relation, kind, depth + 1)?
@@ -91,6 +100,7 @@ impl Access<'_> {
                         // The caller's own SELECT grants govern error details,
                         // even when the view owner authorizes the write.
                         base_reads: relation.column_access(self.actor()?, None, Privileges::default(), true)?,
+                        rules: relation.write_rules(event(kind))?,
                         base: relation.open_for_write(self.path)?,
                         actions: Vec::new(),
                         views: Vec::new(),
@@ -106,7 +116,8 @@ impl Access<'_> {
         if !matches!(kind, WriteKind::Update) {
             return Ok(route);
         }
-        if let Some(rule) = view.update_projection()? {
+        let rules = view.write_rules(event(kind))?;
+        for rule in rules.into_iter().filter_map(|rule| rule.action) {
             let name = catalog::TableName {
                 schema: &rule.schema,
                 table: &rule.name,
@@ -114,6 +125,9 @@ impl Access<'_> {
             let target = self
                 .locked_relation(name, RowExclusive, false, |r| {
                     r.authorize(self.actor()?, Some(view.oid()), Privileges::INSERT)?;
+                    if !r.write_rules(sql_types::postgres::RuleEvent::Insert)?.is_empty() {
+                        return Err(sql_error::unsupported());
+                    }
                     Ok(r.open_for_write(self.path)?)
                 })?
                 .filter(|r| r.oid() == rule.target)

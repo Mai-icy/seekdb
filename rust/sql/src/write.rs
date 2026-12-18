@@ -26,12 +26,13 @@ pub use binding::WriteKind;
 pub use codegen::{ColumnDefault, WriteColumn};
 
 pub(crate) struct WriteTable<T> {
+    pub rules: Vec<catalog::WriteRule>,
     pub via_view: bool,
     pub base_reads: Option<catalog::ColumnAccess>,
     pub views: Vec<WriteView>,
     pub access: Option<catalog::ColumnAccess>,
     pub virtuals: query::VirtualColumns,
-    pub handle: T,
+    pub handle: Option<T>,
     pub catalog: Table,
     pub name: Vec<u8>,
     pub columns: Vec<WriteColumn>,
@@ -66,7 +67,71 @@ pub fn prepare_write<T>(
     statement: WriteSource<'_>, parameters: crate::catalog::Parameters<'_>,
     resolve: impl FnOnce(TableReference<'_>, &WriteKind) -> error::Result<WriteTable<T>>,
 ) -> error::Result<CompiledWrite<T>> {
-    let WriteSource { node, source, settings } = statement;
+    let (statement, _) = analyze_write(resolver, statement, parameters, resolve)?;
+    // Single-operation consumers (trigger programs and inherited children)
+    // cannot run an independently rewritten command list.
+    if !statement.rules.is_empty() {
+        return Err(sql_error::unsupported());
+    }
+    plan_write(resolver, statement.target, statement.write)
+}
+
+pub(crate) struct WriteTarget<T> {
+    table: WriteTable<T>,
+    checks: Vec<ViewCheck>,
+}
+
+type Statement<T> = rewrite::write::Statement<WriteTarget<T>, catalog::InsertProjection>;
+
+fn statement<T>(mut table: WriteTable<T>, checks: Vec<ViewCheck>, write: query::BoundWrite) -> Statement<T> {
+    let rules = std::mem::take(&mut table.rules).into_iter()
+        .map(|r| rewrite::write::Rule { instead: r.instead, action: r.action }).collect();
+    Statement {
+        relation: table.catalog.id,
+        target: WriteTarget { table, checks },
+        write,
+        rules,
+    }
+}
+
+pub(crate) fn fire_insert(
+    access: &crate::rows::Access<'_>,
+    write: &query::BoundWrite,
+    action: catalog::InsertProjection,
+) -> error::Result<Statement<crate::rows::BindingId>> {
+    use query::{Assignment, AssignmentValue, BoundWrite, CatalogColumnId, Expr};
+    let BoundWrite::Insert(rows) = write else { return Err(sql_error::unsupported()) };
+    let table = access.rule_target(&action)?;
+    let mut mapping = Vec::with_capacity(action.columns.len());
+    for field in action.columns {
+        let dest = table.columns.iter().find(|c| c.id == field.target_id).ok_or(catalog::Error::InvalidCatalog)?;
+        // A rule can keep a source default alive even when INSTEAD
+        // removes the original command and its normal default checks.
+        if let Some(default) = &field.default {
+            let used = rows.iter().any(|row| !row.iter().any(|a|
+                a.column.0 == field.source_id && !matches!(a.value, AssignmentValue::Default)));
+            if used {
+                for oid in default.called_functions() {
+                    access.resolver()?.require_execute(oid)?;
+                }
+            }
+        }
+        mapping.push((CatalogColumnId(field.source_id), Assignment {
+            column: CatalogColumnId(dest.id),
+            target_type: dest.sql_type.clone(),
+            value: AssignmentValue::Scalar(field.default.unwrap_or(Expr::Null)),
+        }));
+    }
+    let write = rewrite::write::project_insert(rows, &mapping);
+    Ok(statement(table, Vec::new(), write))
+}
+
+pub(crate) fn analyze_write<T>(
+    resolver: ::catalog::Resolver<'_, '_>,
+    source: WriteSource<'_>, parameters: crate::catalog::Parameters<'_>,
+    resolve: impl FnOnce(TableReference<'_>, &WriteKind) -> error::Result<WriteTable<T>>,
+) -> error::Result<(Statement<T>, Vec<Option<SqlType>>)> {
+    let WriteSource { node, source, settings } = source;
     let target = binding::write_target(node).ok_or_else(sql_error::unsupported)?;
     let table = resolve((&target.source).into(), &target.kind)?;
     let input = table.views.last().map_or(&table.catalog, |v| &v.metadata);
@@ -94,18 +159,9 @@ pub fn prepare_write<T>(
         view.project(resolver, destination, &mut bound, &mut checks)?;
     }
     let checks = checks.compile(&table.columns, &table.virtuals, resolver)?;
-    let details = table.row_details(|| {
-        let assignments = match &bound {
-            query::BoundWrite::Insert(rows) => rows.first().map(Vec::as_slice).unwrap_or_default(),
-            query::BoundWrite::Update { assignments, .. } => assignments.as_slice(),
-            query::BoundWrite::Delete { .. } => &[],
-        };
-        assignments.iter().map(|a| a.column.0)
-    });
     if table.columns.iter().any(|column| matches!(column.default, ColumnDefault::Identity { .. })) {
         apply_identity_override(&table, &mut bound, node.identity_override())?;
     }
-    rewrite::expand_write(&mut bound, &table.virtuals);
     // Binding preserves assignment order. PostgreSQL rejects a second
     // assignment to the same column once the full statement is resolved.
     if let query::BoundWrite::Update { assignments, .. } = &bound {
@@ -117,6 +173,40 @@ pub fn prepare_write<T>(
             }
         }
     }
+    // INSTEAD can discard every use of a parameter. Keep the input
+    // signature even if none of the resulting commands refers to it.
+    let types = match parameters {
+        crate::catalog::Parameters::Prepared(hints) if !table.rules.is_empty() => {
+            use binding::catalog::Builtins;
+            hints.iter().enumerate().map(|(i, hint)| {
+                hint.clone().or_else(|| snapshot.parameter_inference().get(i))
+            }).collect()
+        }
+        _ => Vec::new(),
+    };
+    Ok((statement(table, checks, bound), types))
+}
+
+pub(crate) fn plan_write<T>(
+    resolver: catalog::Resolver<'_, '_>,
+    target: WriteTarget<T>,
+    mut bound: query::BoundWrite,
+) -> error::Result<CompiledWrite<T>> {
+    let WriteTarget { table, checks } = target;
+    let kind = match &bound {
+        query::BoundWrite::Insert(_) => WriteKind::Insert,
+        query::BoundWrite::Update { .. } => WriteKind::Update,
+        query::BoundWrite::Delete { .. } => WriteKind::Delete,
+    };
+    let details = table.row_details(|| {
+        let assignments = match &bound {
+            query::BoundWrite::Insert(rows) => rows.first().map(Vec::as_slice).unwrap_or_default(),
+            query::BoundWrite::Update { assignments, .. } => assignments.as_slice(),
+            query::BoundWrite::Delete { .. } => &[],
+        };
+        assignments.iter().map(|a| a.column.0)
+    });
+    rewrite::expand_write(&mut bound, &table.virtuals);
     let primary = table.columns.iter().find(|column| column.primary).map(|column| column.id);
     let planned = optimizer::access::optimize_write(bound, primary);
     let codegen::LoweredWrite { operation, parameter_types } = codegen::generate_write(planned, &table.columns)?;
@@ -134,8 +224,8 @@ pub fn prepare_write<T>(
     Ok(CompiledWrite {
         checks,
         details,
-        table: table.handle,
-        kind: target.kind,
+        table: table.handle.ok_or(catalog::Error::InvalidCatalog)?,
+        kind,
         operation,
         parameter_types,
     })

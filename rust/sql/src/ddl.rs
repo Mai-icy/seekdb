@@ -60,10 +60,9 @@ pub(crate) enum DdlStatement<'sql> {
     Privileges(parser::RelationPrivileges<'sql>),
     Support(parser::SupportSyntax<'sql>),
     Rule {
-        update: bool,
-        view: TableReference<'sql>,
+        owner: TableReference<'sql>,
         name: &'sql str,
-        target: Option<TableReference<'sql>>,
+        definition: Option<catalog::RuleDefinition<TableReference<'sql>>>,
     },
     Maintenance {
         table: TableReference<'sql>,
@@ -365,9 +364,17 @@ pub(crate) fn prepare_ddl<'a>(
             fn table(t: TableNameSyntax<'_>) -> TableReference<'_> {
                 TableReference { schema: t.schema.map(Node::as_text), name: t.table.as_text() }
             }
-            let (view, target, update) = node.pg_rule().ok_or_else(sql_error::syntax)?;
+            let rule = node.pg_rule().ok_or_else(sql_error::syntax)?;
+            let names = |nodes: &[Node]| nodes.iter().map(|n| std::str::from_utf8(n.as_text()).map(str::to_owned))
+                .collect::<Result<Vec<_>, _>>();
+            let fields = names(rule.fields)?;
+            let columns = names(rule.columns)?;
             DdlStatement::Rule {
-                update, view: table(view), name: std::str::from_utf8(node.as_text())?, target: target.map(table),
+                owner: table(rule.owner),
+                name: std::str::from_utf8(node.as_text())?,
+                definition: rule.event.map(|event| catalog::RuleDefinition {
+                    event, instead: rule.instead, target: rule.target.map(table), fields, columns,
+                }),
             }
         }
         NodeKind::PgMaintenance => {

@@ -276,6 +276,8 @@ impl Reader<'_> {
         let mut primary = BTreeSet::new();
         let mut indexes = BTreeSet::new();
         let mut attributes = 0;
+        let rules = self.all::<Rewrite>()?;
+        let owners: BTreeSet<_> = rules.iter().map(|r| r.ev_class).collect();
         let mut views = 0;
         let mut toast = BTreeMap::new();
         for owner in classes.values().filter(|class| class.reltoastrelid != Oid::INVALID) {
@@ -293,7 +295,7 @@ impl Reader<'_> {
                     self.verify_column_grants(c, &stored)?;
                 }
             }
-            ensure(c.relhasrules == i64::from(c.relkind == "v"))?;
+            ensure(c.relhasrules == i64::from(c.relkind == "v" || owners.contains(&c.oid)))?;
             if c.oid < first {
                 ensure(TABLES.iter().any(|d| d.includes(c.oid)) || SystemView::from_oid(c.oid).is_some())?;
                 continue;
@@ -541,12 +543,12 @@ impl Reader<'_> {
             }
         }
         let mut inserts = BTreeSet::new();
-        let rules = self.all::<Rewrite>()?;
         for rule in rules.iter().filter(|r| r.ev_type != "1") {
-            ensure(rule.oid >= first && inserts.insert((rule.ev_class, &rule.ev_type)))?;
-            ensure(self.require::<Class>(rule.ev_class)?.relkind == "v")?;
-            let action = crate::rule::InsertAction::decode(rule)?;
-            action.project(self, rule.ev_class)?;
+            ensure(rule.oid >= first && inserts.insert((rule.ev_class, &rule.rulename)))?;
+            let owner = self.require::<Class>(rule.ev_class)?;
+            ensure(matches!(owner.relkind.as_str(), "v" | "r") && owner.relhasrules == 1)?;
+            let action = crate::rule::Action::decode(rule)?;
+            action.project(self, &owner)?;
             for dep in action.dependencies(rule)? {
                 ensure(edges.remove(&dep))?;
             }

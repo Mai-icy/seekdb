@@ -22,15 +22,22 @@ use engine::Isolation;
 use executor::ExecContext;
 use variables::{Key, Value as Setting};
 
-use super::{compile_write, Reply, Session};
+use super::{Reply, Session};
 use crate::rows::{Access, Writer};
 
-/// SELECT owns the user's parameters. The INSERT consumes one typed row
-/// at a time, using the same defaults, coercions and constraints as VALUES.
-pub(super) struct WritePlan {
+/// Rule products have independent targets and triggers. Inherited children
+/// belong to one command and share its statement triggers and row count.
+struct Command {
     target: crate::CompiledWrite<crate::rows::BindingId>,
-    source: Option<super::ReadPlan>,
     children: Vec<crate::CompiledWrite<crate::rows::BindingId>>,
+    can_set_tag: bool,
+}
+
+pub(super) struct WritePlan {
+    commands: Vec<Command>,
+    source: Option<super::ReadPlan>,
+    kind: crate::WriteKind,
+    input_types: Vec<Option<sql_types::SqlType>>,
 }
 
 impl WritePlan {
@@ -40,33 +47,7 @@ impl WritePlan {
         types: crate::catalog::Parameters<'_>,
     ) -> error::Result<Self> {
         let Some(query) = write.node.insert_select() else {
-            let target = binding::write_target(write.node).ok_or_else(sql_error::unsupported)?;
-            let mut family = Vec::new();
-            let recurse = !target.source.only && !matches!(target.kind, crate::WriteKind::Insert);
-            let root = crate::prepare_write(access.resolver()?, write, types, |name, kind| {
-                access.write_target(name, kind, recurse.then_some(&mut family))
-            })?;
-            // Bind against each physical layout before writing anything. Child
-            // columns need not share the parent's IDs, order, or primary key.
-            let mut children = Vec::with_capacity(family.len());
-            if !family.is_empty() {
-                let parent = access.resolve(&root.table)?;
-                for member in family {
-                    let name = crate::TableReference {
-                        schema: Some(member.schema_name.as_bytes()),
-                        name: member.name.as_bytes(),
-                    };
-                    let mut table = access.inherited_write(name)?;
-                    if table.handle.version != member.version() {
-                        return Err(engine::TransactionError::Outcome(TxFailure::StaleSchema).into());
-                    }
-                    table.catalog.schema = parent.schema_name.as_bytes().to_vec();
-                    table.name = target.source.name.as_text().to_vec();
-                    let plan = crate::prepare_write(access.resolver()?, write, types, |_, _| Ok(table))?;
-                    children.push(plan);
-                }
-            }
-            return Ok(Self { target: root, source: None, children });
+            return Self::compile_commands(access, write, types);
         };
         let source = super::compile_read(access, crate::QuerySource {
             node: query, source: write.source, settings: write.settings,
@@ -83,28 +64,87 @@ impl WritePlan {
             }
         }
         let node = write.node.insert_parameter_row(columns.len()).ok_or_else(sql_error::unsupported)?;
-        let target = compile_write(access, crate::WriteSource { node: &node, ..write },
+        // MERGE reuses INSERT assignments, but must never fire INSERT rules.
+        // PostgreSQL rejects any non-SELECT rule on the MERGE target.
+        if write.node.kind() == parser::NodeKind::Merge {
+            let target = binding::write_target(&node).ok_or_else(sql_error::unsupported)?;
+            let name = crate::rows::table_name((&target.source).into())?;
+            let relation = access.resolver()?.relation(name)?
+                .ok_or_else(|| crate::diagnostic::missing_relation(name.table))?;
+            if relation.has_write_rules()? {
+                return Err(sql_error::Diagnostic::error(
+                    sql_error::SqlState::FEATURE_NOT_SUPPORTED,
+                    format!(r#"cannot execute MERGE on relation "{}""#, name.table),
+                ).into());
+            }
+        }
+        let mut plan = Self::compile_commands(access, crate::WriteSource { node: &node, ..write },
             crate::catalog::Parameters::Prepared(&types))?;
-        Ok(Self {target, source: Some(source), children: Vec::new()})
+        plan.source = Some(source);
+        Ok(plan)
+    }
+
+    fn compile_commands(
+        access: &Access<'_>,
+        write: crate::WriteSource<'_>,
+        types: crate::catalog::Parameters<'_>,
+    ) -> error::Result<Self> {
+        let target = binding::write_target(write.node).ok_or_else(sql_error::unsupported)?;
+        let mut family = Vec::new();
+        let recurse = !target.source.only && !matches!(target.kind, crate::WriteKind::Insert);
+        let (statement, input_types) = crate::write::analyze_write(access.resolver()?, write, types, |name, kind| {
+            access.write_target(name, kind, recurse.then_some(&mut family))
+        })?;
+        let products = crate::REWRITER.write(statement, |write, rule| crate::write::fire_insert(access, write, rule))?;
+        let mut commands = Vec::with_capacity(products.len());
+        for product in products {
+            let root = crate::write::plan_write(access.resolver()?, product.target, product.write)?;
+            // Bind against each physical layout before writing anything. Child
+            // columns need not share the parent's IDs, order, or primary key.
+            let mut children = Vec::with_capacity(family.len());
+            if !family.is_empty() {
+                let parent = access.resolve(&root.table)?;
+                for member in family.drain(..) {
+                    let name = crate::TableReference {
+                        schema: Some(member.schema_name.as_bytes()),
+                        name: member.name.as_bytes(),
+                    };
+                    let mut table = access.inherited_write(name)?;
+                    if table.handle.ok_or(catalog::Error::InvalidCatalog)?.version != member.version() {
+                        return Err(engine::TransactionError::Outcome(TxFailure::StaleSchema).into());
+                    }
+                    table.catalog.schema = parent.schema_name.as_bytes().to_vec();
+                    table.name = target.source.name.as_text().to_vec();
+                    let plan = crate::prepare_write(access.resolver()?, write, types, |_, _| Ok(table))?;
+                    children.push(plan);
+                }
+            }
+            commands.push(Command { target: root, children, can_set_tag: product.can_set_tag });
+        }
+        Ok(Self { commands, source: None, kind: target.kind, input_types })
     }
 
     pub(super) fn parameter_types(&self, count: usize) -> Vec<Option<sql_types::SqlType>> {
         match &self.source {
             Some(source) => source.parameter_types(count),
-            None => self.target.parameter_types(count),
+            None if !self.input_types.is_empty() => self.input_types.clone(),
+            None => self.commands.first().map_or_else(|| vec![None; count], |c| c.target.parameter_types(count)),
         }
     }
+}
 
+impl Command {
     fn execute(
         &self,
+        input: (Option<&super::ReadPlan>, &[ScalarValue]),
         access: &Access<'_>,
         writer: &mut Writer<'_>,
         table: &catalog::Relation,
-        parameters: &[ScalarValue],
         eval: scalar::EvalContext<'_>,
         control: ExecContext<'_>,
     ) -> error::Result<u64> {
-        let Some(source) = &self.source else {
+        let (source, parameters) = input;
+        let Some(source) = source else {
             return self.target.execute(writer, table, parameters, eval, control)
                 .map(|counts| self.target.affected(counts));
         };
@@ -229,45 +269,55 @@ impl Session {
         if writer.tx.is_read_only() {
             return Err(TxFailure::ReadOnly.into());
         }
-        let table = access.resolve(&plan.target.table)?;
-        writer.details = plan.target.details.clone();
-        let (event, tag) = match plan.target.kind {
-            crate::WriteKind::Insert if write.node.kind() == parser::NodeKind::Merge => {
-                (catalog::TriggerEvent::Insert, "MERGE")
-            }
-            crate::WriteKind::Insert => (catalog::TriggerEvent::Insert, "INSERT"),
-            crate::WriteKind::Delete => (catalog::TriggerEvent::Delete, "DELETE"),
-            crate::WriteKind::Update => (catalog::TriggerEvent::Update, "UPDATE"),
+        let tag = match plan.kind {
+            crate::WriteKind::Insert if write.node.kind() == parser::NodeKind::Merge => "MERGE",
+            crate::WriteKind::Insert => "INSERT",
+            crate::WriteKind::Delete => "DELETE",
+            crate::WriteKind::Update => "UPDATE",
         };
         let catalog = self.instance.catalog()?;
         let mut changed = 0;
-        for (index, target) in std::iter::once(&plan.target).chain(&plan.children).enumerate() {
-            let child;
-            let relation = if index == 0 {
-                &table
-            } else {
-                child = access.resolve(&target.table)?;
-                &child
+        for command in &plan.commands {
+            let table = access.resolve(&command.target.table)?;
+            writer.details = command.target.details.clone();
+            writer.transitions.clear();
+            let event = match command.target.kind {
+                crate::WriteKind::Insert => catalog::TriggerEvent::Insert,
+                crate::WriteKind::Delete => catalog::TriggerEvent::Delete,
+                crate::WriteKind::Update => catalog::TriggerEvent::Update,
             };
-            writer.row_actions.clear();
-            writer.bind_transitions(&table, relation, event)?;
-            writer.prepare_references(catalog, relation)?;
-            self.prepare_row_actions(access, writer, relation, event, Some(&target.table))?;
-            if index == 0 {
-                self.fire_triggers(writer, &table, event, true)?;
-            }
-            changed += functions.evaluate(|eval| {
-                let result = if index == 0 {
-                    plan.execute(access, writer, relation, &parameters, eval, control)
+            let mut count = 0;
+            for (index, target) in std::iter::once(&command.target).chain(&command.children).enumerate() {
+                let child;
+                let relation = if index == 0 {
+                    &table
                 } else {
-                    target.execute(writer, relation, &parameters, eval, control)
-                        .map(|counts| target.affected(counts))
+                    child = access.resolve(&target.table)?;
+                    &child
                 };
-                result.map_err(|error| crate::diagnostic::with_assignment_target(error, relation))
-            })?;
-            self.finish_writes(access, writer, pending)?;
+                writer.row_actions.clear();
+                writer.bind_transitions(&table, relation, event)?;
+                writer.prepare_references(catalog, relation)?;
+                self.prepare_row_actions(access, writer, relation, event, Some(&target.table))?;
+                if index == 0 {
+                    self.fire_triggers(writer, &table, event, true)?;
+                }
+                count += functions.evaluate(|eval| {
+                    let result = if index == 0 {
+                        command.execute((plan.source.as_ref(), &parameters), access, writer, relation, eval, control)
+                    } else {
+                        target.execute(writer, relation, &parameters, eval, control)
+                            .map(|counts| target.affected(counts))
+                    };
+                    result.map_err(|error| crate::diagnostic::with_assignment_target(error, relation))
+                })?;
+                self.finish_writes(access, writer, pending)?;
+            }
+            self.fire_triggers(writer, &table, event, false)?;
+            if command.can_set_tag {
+                changed = count;
+            }
         }
-        self.fire_triggers(writer, &table, event, false)?;
         let settings = functions.changes();
         pending.append(checks.into_inner());
         Ok((Reply::Command(tag, Some(changed)), settings))

@@ -628,11 +628,18 @@ impl Session {
                 let resolver = self.instance.catalog()?.resolver(&snapshot).with_search_path(self.search_path());
                 support::execute(&ddl, resolver, syntax, self.search_path(), notices)?
             }
-            Rule { update, view, name, target } => {
-                let owner = self.lookup_name(tx, view)?;
-                let target = target.map(|table| self.lookup_name(tx, table)).transpose()?;
-                ddl.change_insert_rule(owner, name, target, update)?;
-                if target.is_some() { "CREATE RULE" } else { "DROP RULE" }
+            Rule { owner, name, definition } => {
+                let owner = self.lookup_name(tx, owner)?;
+                let command = if definition.is_some() { "CREATE RULE" } else { "DROP RULE" };
+                let definition = match definition {
+                    Some(rule) => Some(catalog::RuleDefinition {
+                        event: rule.event, instead: rule.instead, fields: rule.fields, columns: rule.columns,
+                        target: rule.target.map(|table| self.lookup_name(tx, table)).transpose()?,
+                    }),
+                    None => None,
+                };
+                ddl.change_rule(owner, name, definition)?;
+                command
             }
             Maintenance { table, vacuum, analyze, columns } => {
                 let name = self.lookup_name(tx, table)?;

@@ -50,23 +50,28 @@ impl<'s> Resolver<'s, '_> {
                 let Some(query) = self.view_sql(owner.oid, true)? else { return Ok(None) };
                 ("SELECT", query)
             }
-            "2" | "3" => {
-                let insert = crate::rule::InsertAction::decode(&rule)?;
-                let relation = self.relation_label(insert.target)?.ok_or(Error::InvalidCatalog)?;
-                let fields = self.reader.attributes(insert.target)?;
-                let columns = insert.attributes.iter().map(|number| {
-                    let field = fields.iter().find(|a| a.attnum == *number && a.attisdropped == 0)
-                        .ok_or(Error::InvalidCatalog)?;
-                    Ok(quote(field.attname.clone()))
-                }).collect::<Result<Vec<_>>>()?;
-                let values = self.reader.attributes(owner.oid)?.into_iter()
-                    .filter(|a| a.attisdropped == 0).take(columns.len())
-                    .map(|a| format!("new.{}", quote(a.attname))).collect::<Vec<_>>();
-                if rule.ev_type == "2" {
-                    ("UPDATE", format!(" INSERT INTO {relation} ({})\n  VALUES ({});", columns.join(", "), values.join(", ")))
-                } else {
-                    ("INSERT", format!(" INSERT INTO {relation} ({})  SELECT {};", columns.join(", "), values.join(",\n            ")))
-                }
+            "2" | "3" | "4" => {
+                let event = match rule.ev_type.as_str() { "2" => "UPDATE", "3" => "INSERT", _ => "DELETE" };
+                let action = match crate::rule::Action::decode(&rule)? {
+                    crate::rule::Action::Nothing => " NOTHING;".to_owned(),
+                    crate::rule::Action::Insert { target, columns } => {
+                        let relation = self.relation_label(target)?.ok_or(Error::InvalidCatalog)?;
+                        let name = |oid: Oid, num| {
+                            let field = self.reader.require::<crate::records::Attribute>((i64::from(oid) << 16) | num)?;
+                            Ok::<_, Error>(quote(field.attname))
+                        };
+                        let values = columns.iter().map(|&(src, _)| {
+                            Ok(format!("new.{}", name(owner.oid, src)?))
+                        }).collect::<Result<Vec<_>>>()?;
+                        let columns = columns.iter().map(|&(_, dest)| name(target, dest)).collect::<Result<Vec<_>>>()?;
+                        if rule.ev_type == "2" {
+                            format!(" INSERT INTO {relation} ({})\n  VALUES ({});", columns.join(", "), values.join(", "))
+                        } else {
+                            format!(" INSERT INTO {relation} ({})  SELECT {};", columns.join(", "), values.join(",\n            "))
+                        }
+                    }
+                };
+                (event, action)
             }
             _ => return Err(Error::UnsupportedView),
         };

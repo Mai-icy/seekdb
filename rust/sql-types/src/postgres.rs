@@ -20,6 +20,24 @@ use std::cmp::Ordering;
 pub mod builtins;
 pub mod acl;
 
+/// DML events stored as command codes in pg_rewrite.ev_type.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum RuleEvent {
+    Update,
+    Insert,
+    Delete,
+}
+
+impl RuleEvent {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Update => "2",
+            Self::Insert => "3",
+            Self::Delete => "4",
+        }
+    }
+}
+
 /// PostgreSQL date output style shared by stored definitions and diagnostics.
 #[derive(Clone, Copy)]
 pub enum DateStyle {

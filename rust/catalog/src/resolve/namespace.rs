@@ -528,25 +528,25 @@ impl<'n> ResolvedRelation<'_, 'n> {
         NonZeroU64::new(self.class._revision.try_into()?).ok_or(Error::InvalidCatalog)
     }
 
-    pub fn insert_projection(&self) -> Result<Option<crate::InsertProjection>> {
-        self.rule_projection("3")
+    pub fn has_write_rules(&self) -> Result<bool> {
+        if self.class.relhasrules == 0 {
+            return Ok(false);
+        }
+        let rules = self.reader.children::<Rewrite>(Rewrite::RELATION_NAME_INDEX, self.oid())?;
+        Ok(rules.iter().any(|rule| rule.ev_type != "1"))
     }
 
-    pub fn update_projection(&self) -> Result<Option<crate::InsertProjection>> {
-        self.rule_projection("2")
-    }
-
-    fn rule_projection(&self, event: &str) -> Result<Option<crate::InsertProjection>> {
-        if !self.is_view() {
-            return Err(Error::WrongObjectType);
+    pub fn write_rules(&self, event: sql_types::postgres::RuleEvent) -> Result<Vec<crate::WriteRule>> {
+        if self.class.relhasrules == 0 {
+            return Ok(Vec::new());
         }
-        for rule in self.reader.children::<Rewrite>(Oid(2693), self.oid())? {
-            if rule.ev_type == event {
-                let action = crate::rule::InsertAction::decode(&rule)?;
-                return action.project(self.reader, self.oid()).map(Some);
-            }
-        }
-        Ok(None)
+        let mut rules = self.reader.children::<Rewrite>(Rewrite::RELATION_NAME_INDEX, self.oid())?;
+        rules.retain(|rule| rule.ev_type == event.code());
+        rules.sort_unstable_by(|a, b| a.rulename.cmp(&b.rulename));
+        rules.iter().map(|rule| {
+            let action = crate::rule::Action::decode(rule)?.project(self.reader, &self.class)?;
+            Ok(crate::WriteRule { instead: rule.is_instead != 0, action })
+        }).collect()
     }
 
     pub fn view_check_option(&self) -> Option<crate::ViewCheckOption> {
