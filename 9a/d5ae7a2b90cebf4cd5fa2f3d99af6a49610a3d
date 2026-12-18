@@ -1,0 +1,21 @@
+rust/optimizer/BENCHMARKS.md
+  s_d42133dcdf709c::t_bb681c75af27a0 1-29
+rust/optimizer/README.md
+  s_d42133dcdf709c::t_d6d36944966895 3,9-18,20-26,29-54,155-157,167,169,171-179,183,186,212-213,217-262,286,288,290,292-293,295
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "9ad5ae7a2b90cebf4cd5fa2f3d99af6a49610a3d",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}
