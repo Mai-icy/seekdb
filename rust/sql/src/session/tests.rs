@@ -28,6 +28,7 @@ mod simple_case;
 mod optimizer;
 mod optimizer_bench;
 mod stored_query;
+mod rewrite;
 
 pub(super) struct Instance {
     pub main: RowStore,
