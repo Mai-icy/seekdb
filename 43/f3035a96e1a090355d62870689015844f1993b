@@ -1,0 +1,130 @@
+src/share/system_variable/ob_system_variable_init.cpp
+  s_5306ba4fd7e799::t_48f2b12d6e7110 9919
+  s_5306ba4fd7e799::t_eac5ceda737171 77,9904
+  s_5306ba4fd7e799::t_0312f87d05278d 9899-9903,9905-9912
+src/sql/engine/sirius/sirius_query_result.cpp
+  s_5306ba4fd7e799::t_0312f87d05278d 1-19,21-94,96-112,116-120,125,127,129-131,133-135,137,144-146,152-153,155-170,172-189,198,203-204,206,212-213,284-285,288-289,299,305,311,313-314,322,326,332-333,345-360,362-400,408,410-413,416,419,422-429,434-449,451-484,486-492,515,517,521,523-533,540,548-591
+  s_5306ba4fd7e799::t_59289302191bf0 253,263,283,334-336,341-342,344
+  s_5306ba4fd7e799::t_707cca36da7440 95,113-115,121,123-124,126,128,132,136,138,142-143,147-151,154,171,190-197,199-202,205,207-211,214-228,230,232-240,243-252,254-262,264-271,274-277,279-282,286-287,290-298,300-304,306-310,312,315-321,323-325,327-331,337-340,343,361,401-407,409,414-415,417-418,420-421,430-433,450,485,493-514,516,518-520,522,534-539,541-547
+  s_5306ba4fd7e799::t_18a1f28c3d6b97 20,122,139-141,229,231,241-242,272-273,278
+src/sql/engine/sirius/sirius_plan_export.h
+  s_5306ba4fd7e799::t_0312f87d05278d 1-13
+src/sql/session/ob_system_variable_factory.h
+  s_5306ba4fd7e799::t_48f2b12d6e7110 5211
+  s_5306ba4fd7e799::t_0312f87d05278d 5204-5210,5212
+src/sql/session/ob_system_variable_factory.cpp
+  s_5306ba4fd7e799::t_1d21939080fcff 10659
+  s_5306ba4fd7e799::t_0312f87d05278d 464-468,1280,7751-7759,10657-10658,10660
+tools/sirius/connector/context.hpp
+  s_5306ba4fd7e799::t_1d8aca61f0e445 1-81
+src/sql/engine/sirius/sirius_arrow_adapter_api.h
+  s_5306ba4fd7e799::t_0312f87d05278d 1-42
+src/sql/ob_sql_trans_control.cpp
+  s_5306ba4fd7e799::t_0312f87d05278d 21,657-664
+tools/sirius/adapter_protocol.py
+  s_5306ba4fd7e799::t_0312f87d05278d 1-162
+tools/sirius/.gitignore
+  s_5306ba4fd7e799::t_d53bc90e28737e 2
+  s_5306ba4fd7e799::t_1e9403e73b7234 1
+tools/sirius/arrow_c.h
+  s_5306ba4fd7e799::t_f6366a229e5d94 1-4
+tools/sirius/arrow_adapter.cpp
+  s_5306ba4fd7e799::t_0312f87d05278d 1-225
+tools/sirius/connector/source_factory.cpp
+  s_5306ba4fd7e799::t_a142d6ac644202 1-285
+tools/sirius/CMakeLists.txt
+  s_5306ba4fd7e799::t_48f2b12d6e7110 1-32
+src/sql/ob_result_set.h
+  s_5306ba4fd7e799::t_e610f7fa855fc5 254
+  s_5306ba4fd7e799::t_0312f87d05278d 132,163,417
+tools/sirius/adapter_substrait_compat.py
+  s_5306ba4fd7e799::t_0312f87d05278d 1-74
+src/share/system_variable/ob_system_variable_init.json
+  s_5306ba4fd7e799::t_eac5ceda737171 10971
+  s_5306ba4fd7e799::t_0312f87d05278d 10964-10970,10972-10977
+src/sql/engine/ob_physical_plan.cpp
+  s_5306ba4fd7e799::t_0312f87d05278d 124
+src/sql/engine/sirius/arrow_scan_reader.h
+  s_5306ba4fd7e799::t_0312f87d05278d 1-255
+tools/sirius/connector/inject.cmake
+  s_5306ba4fd7e799::t_ccaa62ad2d496c 1-48
+tools/sirius/README.md
+  s_5306ba4fd7e799::t_5191aae6de9d91 13-15
+  s_5306ba4fd7e799::t_77b3ad56fe10f5 1-12,16-18,40-58
+  s_5306ba4fd7e799::t_d53bc90e28737e 19-39
+src/sql/engine/ob_physical_plan.h
+  s_5306ba4fd7e799::t_0312f87d05278d 75-76,408-409
+src/sql/engine/sirius/arrow_c_data.h
+  s_5306ba4fd7e799::t_0312f87d05278d 1-54
+tools/sirius/requirements-adapter.txt
+  s_5306ba4fd7e799::t_0312f87d05278d 1-2
+src/sql/ob_sql.cpp
+  s_5306ba4fd7e799::t_e610f7fa855fc5 21
+  s_5306ba4fd7e799::t_eac5ceda737171 22,2312-2340,2461
+  s_5306ba4fd7e799::t_0312f87d05278d 20
+tools/sirius/connector/source_factory.hpp
+  s_5306ba4fd7e799::t_487875b702c953 1-43
+tools/sirius/connector/external_arrow_binding.hpp
+  s_5306ba4fd7e799::t_7de0c9b2746e54 1-27
+src/sql/engine/sirius/sirius_query_transport.cpp
+  s_5306ba4fd7e799::t_0312f87d05278d 1-83
+src/share/system_variable/ob_sys_var_meta.cpp
+  s_5306ba4fd7e799::t_0312f87d05278d 116,838,2191
+  s_5306ba4fd7e799::t_48f2b12d6e7110 2192
+src/share/system_variable/ob_sys_var_meta.h
+  s_5306ba4fd7e799::t_48f2b12d6e7110 32
+src/sql/engine/sirius/sirius_binary_column.h
+  s_5306ba4fd7e799::t_0312f87d05278d 1-123
+src/sql/engine/sirius/sirius_query_transport.h
+  s_5306ba4fd7e799::t_0312f87d05278d 1-56
+unittest/sql/sirius/test_live_arrow_query.py
+  s_5306ba4fd7e799::t_fca6c196f28f5b 1-16,107-126
+  s_5306ba4fd7e799::t_4ec47830018527 17-106
+src/sql/sql_source_inventory.bzl
+  s_5306ba4fd7e799::t_0312f87d05278d 1580-1582
+tools/sirius/connector/substrait-host-compat.patch
+  s_5306ba4fd7e799::t_d9f874f8e4e6a6 1-84
+tools/sirius/adapter_native_plan.py
+  s_5306ba4fd7e799::t_7594095a14c9f8 46,265-267,375,381
+  s_5306ba4fd7e799::t_0312f87d05278d 1-12,14,16-44,47-56,58-159,178-264,268-374,376-380,382-395
+  s_5306ba4fd7e799::t_5191aae6de9d91 57,160-177
+  s_5306ba4fd7e799::t_48f2b12d6e7110 13,15,45
+src/sql/ob_result_set.cpp
+  s_5306ba4fd7e799::t_0312f87d05278d 30,98-101,478-481,483-484,720,747
+tools/sirius/query_service.py
+  s_5306ba4fd7e799::t_d53bc90e28737e 93-106
+  s_5306ba4fd7e799::t_7594095a14c9f8 1-92,107-163
+tools/sirius/wire.py
+  s_5306ba4fd7e799::t_0312f87d05278d 1-6,9-18,20-21,23,25-26,29-33,36-40
+  s_5306ba4fd7e799::t_18a1f28c3d6b97 7-8,19,22,24,27-28,34-35
+src/share/system_variable/ob_sys_var_class_type.h
+  s_5306ba4fd7e799::t_0312f87d05278d 746
+unittest/sql/sirius/test_arrow_scan_reader.cpp
+  s_5306ba4fd7e799::t_0312f87d05278d 1-147
+tools/sirius/adapter_backend.py
+  s_5306ba4fd7e799::t_0312f87d05278d 1-115
+tools/sirius/connector/context.cpp
+  s_5306ba4fd7e799::t_5191aae6de9d91 1-193
+src/share/system_variable/ob_system_variable_alias.h
+  s_5306ba4fd7e799::t_0312f87d05278d 741
+src/sql/engine/sirius/sirius_query_result.h
+  s_5306ba4fd7e799::t_0312f87d05278d 1-48
+src/sql/engine/sirius/sirius_plan_export.cpp
+  s_5306ba4fd7e799::t_0312f87d05278d 1-569
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "43f3035a96e1a090355d62870689015844f1993b",
+  "prompts": {},
+  "sessions": {
+    "s_5306ba4fd7e799": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21698-92ef-75e1-b8ab-000d50d2b716",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}
