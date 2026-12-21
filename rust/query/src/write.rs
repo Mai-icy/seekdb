@@ -15,6 +15,7 @@
 use super::{Expr, Predicate};
 use ::sql_types::SqlType;
 
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub enum AssignmentValue {
     Default,
     Scalar(Expr),
@@ -41,12 +42,14 @@ impl AssignmentValue {
     }
 }
 
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Assignment {
     pub column: super::CatalogColumnId,
     pub target_type: SqlType,
     pub value: AssignmentValue,
 }
 
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub enum BoundWrite {
     Insert(Vec<Vec<Assignment>>),
     Update {

@@ -223,7 +223,7 @@ impl<C: Catalog> Context<'_, C> {
         Ok(())
     }
 
-    fn predicate(&mut self, p: &mut Predicate) -> Result<(), Error<C::Error>> {
+    pub(super) fn predicate(&mut self, p: &mut Predicate) -> Result<(), Error<C::Error>> {
         match p {
             Predicate::Compare { operator, left, right, .. } => {
                 match operator {

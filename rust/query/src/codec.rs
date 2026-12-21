@@ -24,6 +24,7 @@ use std::{
 };
 
 mod format;
+pub mod rule;
 mod walk;
 
 /// Live pg_attribute.attnum keys are positive for ordinary attributes
