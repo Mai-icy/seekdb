@@ -1,0 +1,30 @@
+rust/binding/src/dml_rule.rs
+  h_7188249216513d 1-105
+rust/binding/src/insert.rs
+  h_7188249216513d 539
+rust/binding/src/lib.rs
+  h_7188249216513d 27-28,125-126,192
+rust/binding/src/namespace.rs
+  h_7188249216513d 476-479
+rust/binding/src/predicate.rs
+  h_7188249216513d 124-127,129
+rust/binding/src/update.rs
+  h_7188249216513d 84-85
+rust/binding/src/write.rs
+  h_7188249216513d 17-18,39,94-107,116-121,128-138
+rust/parser/src/node.rs
+  h_7188249216513d 535-538,542,546-583
+rust/parser/src/query.rs
+  h_7188249216513d 298,300
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "f79cf790958f03a7f704f8af6516f6b66cb63f6f",
+  "prompts": {},
+  "humans": {
+    "h_7188249216513d": {
+      "author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

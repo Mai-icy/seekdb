@@ -1,0 +1,40 @@
+docs/developer-guide/en/rust-dml-rules.md
+  h_7188249216513d 1-85
+docs/developer-guide/en/rust-sql-module-layout.md
+  h_7188249216513d 21
+rust/catalog/src/edit/rule.rs
+  h_7188249216513d 19-40,47,65-70,84-87,89,93,98,107-110,112-113
+rust/catalog/src/edit/view.rs
+  h_7188249216513d 142
+rust/catalog/src/lib.rs
+  h_7188249216513d 235-236
+rust/ddl/src/view.rs
+  h_7188249216513d 41,45-46,48-52
+rust/parser/src/ddl.rs
+  h_7188249216513d 1671-1675,1677,2239,2241-2253,2257-2258
+rust/parser/src/grammar.rs
+  h_7188249216513d 2879,2885,2887-2888
+rust/parser/src/lib.rs
+  h_7188249216513d 88
+rust/sql/src/ddl.rs
+  h_7188249216513d 65,365,367,372
+rust/sql/src/diagnostic.rs
+  h_7188249216513d 281
+rust/sql/src/session/ddl.rs
+  h_7188249216513d 632-647
+rust/sql/src/session/ddl/rule.rs
+  h_7188249216513d 17,23-54,58,63-64
+rust/sql/src/session/tests/rewrite.rs
+  h_7188249216513d 526-650
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "bf566a11aa3adaf8ded47fa2773919f304022173",
+  "prompts": {},
+  "humans": {
+    "h_7188249216513d": {
+      "author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}
