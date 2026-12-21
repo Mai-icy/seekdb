@@ -81,7 +81,8 @@ impl<'sql> AssignmentInput<'sql> {
         catalog: &C,
     ) -> error::Result<Option<BoundAssignment>> {
         let target = if context.unicode_column_names {
-            bind_catalog_column(self.target, scope, context, ColumnScope::FieldList, catalog)
+            let target_context = BindingContext { rule: None, ..context };
+            bind_catalog_column(self.target, scope, target_context, ColumnScope::FieldList, catalog)
         } else {
             bind_column(self.target, scope, context, ColumnScope::FieldList)
         };

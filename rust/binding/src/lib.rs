@@ -24,6 +24,8 @@ mod cte;
 pub mod ddl;
 mod defaults;
 mod delete;
+mod dml_rule;
+pub use dml_rule::DmlRuleScope;
 mod grouping;
 pub mod index_expression;
 mod insert;
@@ -120,6 +122,8 @@ pub struct BindingContext<'a> {
     pub temporal_converter: Option<&'a dyn TemporalConverter>,
     pub(crate) native_parallel_hint: bool,
     catalog_types: bool,
+    // OLD and NEW are read-only and only visible through a qualifier.
+    rule: Option<&'a DmlRuleScope>,
     defer_predicate_rewrite: bool,
     pub sql_auto_is_null: bool,
     pub view_definitions: Option<&'a ViewDefinitions>,
@@ -185,6 +189,7 @@ impl Default for BindingContext<'_> {
         Self {
             native_parallel_hint: false,temporal_converter:None,
             catalog_types: false,
+            rule: None,
             defer_predicate_rewrite: false,
             sql_auto_is_null: false,
             view_definitions: None,

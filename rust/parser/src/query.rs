@@ -295,9 +295,9 @@ impl Node {
         }
     }
 
-    pub fn plain_values_target(&self) -> Option<(NamedTable<'_>, &[Node])> {
+    pub fn plain_insert_target(&self) -> Option<(NamedTable<'_>, &[Node])> {
         if !self.children.iter().all(|child| {
-            matches!(child.kind, Kind::InsertTarget | Kind::InsertColumns | Kind::InsertRows)
+            matches!(child.kind, Kind::InsertTarget | Kind::InsertColumns | Kind::InsertRows | Kind::InsertQuery)
                 || is_timeout_hint_clause(child)
         }) {
             return None;

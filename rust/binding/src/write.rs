@@ -14,7 +14,8 @@
 
 use parser::{query::NamedTable, Node, NodeKind};
 
-use query::{Assignment, AssignmentValue, BoundWrite};
+use query::{Assignment, AssignmentValue, BoundParameter, BoundWrite, Expr};
+use sql_types::postgres::Oid;
 use crate::type_rules::bind_assignment;
 use crate::{
     BoundInsertSource, Predicate, BoundStatement, CatalogSnapshot, InsertRow, ParameterFacts,
@@ -35,7 +36,7 @@ pub struct WriteTarget<'sql> {
 
 pub fn write_target(node: &Node) -> Option<WriteTarget<'_>> {
     let (source, kind, has_filter) = match node.kind() {
-        NodeKind::Insert => (node.plain_values_target()?.0, WriteKind::Insert, false),
+        NodeKind::Insert => (node.plain_insert_target()?.0, WriteKind::Insert, false),
         NodeKind::Update => {
             let update = node
                 .as_update()
@@ -90,6 +91,20 @@ fn append_assignment(row: &mut Vec<Assignment>, mut item: Assignment) {
     row.push(item);
 }
 
+/// A bare scalar in WHERE must be boolean for both stored and direct writes.
+pub(super) fn check_where(expr: &Expr) -> error::Result<()> {
+    if expr.contains_set_returning_call() {
+        return Err(sql_error::unsupported());
+    }
+    if expr.try_return_type().is_some_and(|ty| ty.oid() == Oid::BOOL) || expr.is_null_literal() {
+        return Ok(());
+    }
+    Err(sql_error::Diagnostic::error(
+        sql_error::SqlState::DATATYPE_MISMATCH,
+        "argument of WHERE must be type boolean",
+    ).into())
+}
+
 impl WriteTarget<'_> {
     pub fn bind<'sql, C: CatalogSnapshot + ParameterFacts>(
         &self,
@@ -98,13 +113,29 @@ impl WriteTarget<'_> {
         context: StatementContext<'sql>,
         catalog: &C,
     ) -> error::Result<Option<BoundWrite>> {
-        let Some(bound) = crate::bind_statement(node, sql, context, catalog)
+        let expanded = match (context.query.rule, &self.kind) {
+            (Some(rule), WriteKind::Insert) => rule.expand_insert(node)?,
+            _ => None,
+        };
+        let node = expanded.as_ref().unwrap_or(node);
+        let Some(mut bound) = crate::bind_statement(node, sql, context, catalog)
             .and_then(|bound| self.finish(bound, catalog))
             .map_err(crate::namespace::finish_lookup)?
         else {
             return Ok(None);
         };
         if let Some(builtins) = catalog.builtins() {
+            if let BoundWrite::Update { filter, .. } | BoundWrite::Delete { filter } = &mut bound {
+                for test in filter {
+                    if let Predicate::Truth(expr) = test {
+                        if matches!(expr, Expr::Parameter(BoundParameter::Prepare { sql_type: None, .. })) {
+                            let input = std::mem::replace(expr, Expr::Null);
+                            *expr = crate::assignment_expression(builtins, input, Oid::BOOL.sql_type())?;
+                        }
+                        check_where(expr)?;
+                    }
+                }
+            }
             builtins.parameter_inference().check()?;
         }
         Ok(Some(bound))
