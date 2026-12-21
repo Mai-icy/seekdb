@@ -21,6 +21,7 @@ use query::{
 };
 use sql_types::{postgres::builtins::procedure, query::SetOperator};
 use std::collections::BTreeMap;
+use query::codec::rule::{TARGET, OLD, NEW};
 
 impl<'s> Resolver<'s, '_> {
     pub(crate) fn collation_name(self, oid: Oid) -> Result<String> {
@@ -43,30 +44,42 @@ impl<'s> Resolver<'s, '_> {
             self.relation_label(owner.oid)?.ok_or(Error::InvalidCatalog)?
         } else {
             let ns = self.reader.require::<Namespace>(owner.relnamespace)?;
-            format!("{}.{}", quote(ns.nspname), quote(owner.relname))
+            format!("{}.{}", quote(ns.nspname), quote(owner.relname.clone()))
         };
         let (event, action) = match rule.ev_type.as_str() {
             "1" => {
                 let Some(query) = self.view_sql(owner.oid, true)? else { return Ok(None) };
                 ("SELECT", query)
             }
-            "2" | "3" => {
-                let insert = crate::rule::InsertAction::decode(&rule)?;
-                let relation = self.relation_label(insert.target)?.ok_or(Error::InvalidCatalog)?;
-                let fields = self.reader.attributes(insert.target)?;
-                let columns = insert.attributes.iter().map(|number| {
-                    let field = fields.iter().find(|a| a.attnum == *number && a.attisdropped == 0)
-                        .ok_or(Error::InvalidCatalog)?;
-                    Ok(quote(field.attname.clone()))
-                }).collect::<Result<Vec<_>>>()?;
-                let values = self.reader.attributes(owner.oid)?.into_iter()
-                    .filter(|a| a.attisdropped == 0).take(columns.len())
-                    .map(|a| format!("new.{}", quote(a.attname))).collect::<Vec<_>>();
-                if rule.ev_type == "2" {
-                    ("UPDATE", format!(" INSERT INTO {relation} ({})\n  VALUES ({});", columns.join(", "), values.join(", ")))
-                } else {
-                    ("INSERT", format!(" INSERT INTO {relation} ({})  SELECT {};", columns.join(", "), values.join(",\n            ")))
+            "2" | "3" | "4" => {
+                let event = match rule.ev_type.as_str() { "2" => "UPDATE", "3" => "INSERT", _ => "DELETE" };
+                let body = self.reader.write_rule(&rule, &owner)?;
+                let mut out = Definition::new(self, None);
+                out.pretty = pretty;
+                out.show_operators = true;
+                let mut fields = BTreeMap::new();
+                for field in self.reader.attributes(owner.oid)?.into_iter().filter(|a| a.attisdropped == 0) {
+                    let id = if owner.relkind == "v" { field.attnum } else { field._id };
+                    let name = quote(field.attname);
+                    fields.insert((OLD.0, id.try_into()?), format!("old.{name}"));
+                    fields.insert((NEW.0, id.try_into()?), format!("new.{name}"));
                 }
+                out.rule_fields = Some(fields);
+                let condition = match &body.condition {
+                    Some(expr) => format!(" WHERE {}", out.expr(expr)?),
+                    None => String::new(),
+                };
+                let mut actions = Vec::new();
+                for action in &body.actions {
+                    actions.push(out.rule_action(action, rule.ev_type == "2")?);
+                }
+                let action = match actions.as_slice() {
+                    [] => " NOTHING;".to_owned(),
+                    [one] => format!(" {one};"),
+                    _ => format!(" ({});", actions.join("; ")),
+                };
+                let instead = if body.instead { " INSTEAD" } else { "" };
+                return Ok(Some(format!("CREATE RULE {} AS\n    ON {event} TO {target}{condition} DO{instead} {action}", quote(rule.rulename))));
             }
             _ => return Err(Error::UnsupportedView),
         };
@@ -199,6 +212,7 @@ struct Definition<'a, 's, 'p> {
     resolver: Resolver<'s, 'p>,
     scopes: Vec<&'a Query<'a>>,
     fields: Option<&'a BTreeMap<u64, String>>,
+    rule_fields: Option<BTreeMap<(usize, u64), String>>,
     pretty: bool,
     expand_rows: bool,
     show_operators: bool,
@@ -227,7 +241,7 @@ fn names<T: AsRef<[u8]>>(items: &[T]) -> Result<String> {
 
 impl<'a, 's, 'p> Definition<'a, 's, 'p> {
     fn new(resolver: Resolver<'s, 'p>, fields: Option<&'a BTreeMap<u64, String>>) -> Self {
-        Self { resolver, fields, scopes: Vec::new(), columns: BTreeMap::new(), pretty: false, expand_rows: false, show_operators: false }
+        Self { resolver, fields, rule_fields: None, scopes: Vec::new(), columns: BTreeMap::new(), pretty: false, expand_rows: false, show_operators: false }
     }
 
     fn select(&mut self, q: &'a Query<'a>, labels: Option<&[query::TargetEntry<'_>]>) -> Result<String> {
@@ -428,7 +442,80 @@ impl<'a, 's, 'p> Definition<'a, 's, 'p> {
         }
     }
 
+    fn rule_action(&mut self, action: &'a crate::RuleAction, update_event: bool) -> Result<String> {
+        use query::BoundWrite;
+        let relation = self.resolver.relation_label(action.target)?.ok_or(Error::InvalidCatalog)?;
+        let fields = self.rule_fields.as_mut().ok_or(Error::InvalidCatalog)?;
+        fields.retain(|(slot, _), _| *slot != TARGET.0);
+        for f in self.resolver.reader.attributes(action.target)?.into_iter().filter(|f| f.attisdropped == 0) {
+            fields.insert((TARGET.0, f._id.try_into()?), super::identifier::quote(f.attname));
+        }
+        let (mut sql, filter) = match &action.statement {
+            BoundWrite::Insert(rows) => {
+                let first = rows.first().ok_or(Error::InvalidCatalog)?;
+                if first.is_empty() {
+                    return Ok(format!("INSERT INTO {relation} DEFAULT VALUES"));
+                }
+                let (names, values) = self.rule_assignments(first)?;
+                let prefix = format!("INSERT INTO {relation} ({})", names.join(", "));
+                if !update_event && rows.len() == 1 && !first.iter().any(|a| matches!(a.value, query::AssignmentValue::Default)) {
+                    return Ok(format!("{prefix}  SELECT {}", values.join(",\n            ")));
+                }
+                let mut tuples = vec![format!("({})", values.join(", "))];
+                for row in &rows[1..] {
+                    let (_, values) = self.rule_assignments(row)?;
+                    tuples.push(format!("({})", values.join(", ")));
+                }
+                return Ok(format!("{prefix}\n  VALUES {}", tuples.join(", ")));
+            }
+            BoundWrite::Update { assignments, filter } => {
+                let (names, values) = self.rule_assignments(assignments)?;
+                let pairs = names.iter().zip(values).map(|(n, v)| format!("{n} = {v}")).collect::<Vec<_>>();
+                (format!("UPDATE {relation} SET {}", pairs.join(", ")), filter)
+            }
+            BoundWrite::Delete { filter } => (format!("DELETE FROM {relation}"), filter),
+        };
+        if !filter.is_empty() {
+            let tests = filter.iter().map(|p| self.predicate(p)).collect::<Result<Vec<_>>>()?;
+            sql.push_str(&format!(" WHERE {}", tests.join(" AND ")));
+        }
+        Ok(sql)
+    }
+
+    fn rule_assignments(&mut self, row: &'a [query::Assignment]) -> Result<(Vec<String>, Vec<String>)> {
+        use query::AssignmentValue;
+        let mut names = Vec::new();
+        let mut values = Vec::new();
+        for assignment in row {
+            let name = self.rule_fields.as_ref()
+                .and_then(|f| f.get(&(TARGET.0, assignment.column.0)))
+                .ok_or(Error::InvalidCatalog)?.clone();
+            match &assignment.value {
+                AssignmentValue::ArrayElements(edits) => {
+                    for [index, value] in edits {
+                        names.push(format!("{name}[{}]", self.expr(index)?));
+                        values.push(self.expr(value)?);
+                    }
+                }
+                AssignmentValue::Default => {
+                    names.push(name);
+                    values.push("DEFAULT".into());
+                }
+                AssignmentValue::Scalar(expr) => {
+                    names.push(name);
+                    values.push(self.expr(expr)?);
+                }
+            }
+        }
+        Ok((names, values))
+    }
+
     fn column(&mut self, c: &ColumnRef, levels: usize) -> Result<String> {
+        if let Some(fields) = &self.rule_fields {
+            let ColumnRef::Column(var) = c else { return Err(Error::InvalidCatalog) };
+            let id = var.catalog_id().ok_or(Error::InvalidCatalog)?;
+            return fields.get(&(var.relation.0, id.0)).cloned().ok_or(Error::InvalidCatalog);
+        }
         if let Some(fields) = self.fields {
             let ColumnRef::Column(var) = c else { return Err(Error::InvalidCatalog) };
             let id = match var.identity {

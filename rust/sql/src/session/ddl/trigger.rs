@@ -126,9 +126,8 @@ impl Session {
         writer: &mut crate::rows::Writer<'_>,
         source: &catalog::Relation,
         event: catalog::TriggerEvent,
-        binding: Option<&crate::rows::BindingId>,
     ) -> error::Result<()> {
-        use crate::rows::{InsertInput, RowInsert};
+        use crate::rows::RowInsert;
         let mut inserts_to_run = Vec::new();
         for trigger in source.row_triggers(event) {
             let catalog::TriggerProgram::UpdateRow(inserts) = &trigger.program else {
@@ -148,21 +147,14 @@ impl Session {
                 if target.has_triggers() || source.oid() == target.oid() {
                     return Err(sql_error::unsupported());
                 }
-                inserts_to_run.push((trigger.before(), target, InsertInput::Record { old: *old, plan }));
+                inserts_to_run.push((trigger.before(), target, *old, plan));
             }
         }
-        if let Some(binding) = binding {
-            for action in &access.binding(binding)?.update_actions {
-                inserts_to_run.push((false, action.target.clone(), InsertInput::Projection(action.slots.clone())));
-            }
-        }
-        for (before, target, input) in inserts_to_run {
+        for (before, target, old, plan) in inserts_to_run {
             let mut nested = writer.nested();
-            if let InsertInput::Record { plan, .. } = &input {
-                nested.details.clone_from(&plan.details);
-            }
+            nested.details.clone_from(&plan.details);
             nested.prepare_references(self.instance.catalog()?, &target)?;
-            writer.row_actions.push(RowInsert { before, input, target, writer: nested });
+            writer.row_actions.push(RowInsert { before, old, plan, target, writer: nested });
         }
         Ok(())
     }

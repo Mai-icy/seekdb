@@ -2852,9 +2852,11 @@ peg::parser! {
                     _ => Err("schema element"),
                 }
             }
-        rule rule_new_row()
-            = kw("select") kw("new") "." _ "*" _
-            / kw("values") "(" _ kw("new") "." _ "*" _ ")" _
+        rule rule_action() -> Node = insert() / update() / delete()
+        rule rule_actions() -> Vec<Node>
+            = kw("nothing") { Vec::new() }
+            / "(" _ actions:(rule_action() ++ (";" _)) (";" _)? ")" _ { actions }
+            / action:rule_action() { vec![action] }
         rule ddl() -> Node
             = enabled(mode.postgres) kw("create") kind:text_search_kind() name:relation_name()
               "(" _ opts:(support_option() ++ ("," _)) ")" _ {?
@@ -2874,17 +2876,15 @@ peg::parser! {
             / enabled(mode.postgres) kw("drop") kind:support_kind() name:relation_name() behavior:drop_behavior() {?
                 Ok(Node::new(Kind::PgSupportDrop, vec![Node::relation(name)?]).text(kind).value(behavior))
             }
-            / enabled(mode.postgres) kw("create") kw("rule") name:ident() kw("as")
-              kw("on") kw("insert") kw("to") view:relation_name() kw("do") kw("instead")
-              kw("insert") kw("into") target:relation_name() rule_new_row() {?
-                Ok(Node::new(Kind::PgRule, vec![Node::relation(view)?, Node::relation(target)?]).text(name.text))
+            / enabled(mode.postgres) kw("create") kw("rule") name:dotted_ident() kw("as") kw("on")
+              event:(kw("insert") { 3 } / kw("update") { 2 } / kw("delete") { 4 })
+              kw("to") owner:relation_name() condition:(kw("where") e:expr(0) {e})? kw("do")
+              instead:(kw("instead") { 8 } / kw("also")? { 0 }) action:rule_actions() {?
+                let mut children = vec![Node::relation(owner)?, condition.unwrap_or_else(Node::missing)];
+                children.extend(action);
+                Ok(Node::new(Kind::PgRule, children).text(name.text).value(event | instead))
             }
-            / enabled(mode.postgres) kw("create") kw("rule") name:ident() kw("as")
-              kw("on") kw("update") kw("to") view:relation_name() kw("do") kw("also")?
-              kw("insert") kw("into") target:relation_name() rule_new_row() {?
-                Ok(Node::new(Kind::PgRule, vec![Node::relation(view)?, Node::relation(target)?]).text(name.text).value(1))
-            }
-            / enabled(mode.postgres) kw("drop") kw("rule") name:ident() kw("on") view:relation_name() {?
+            / enabled(mode.postgres) kw("drop") kw("rule") name:dotted_ident() kw("on") view:relation_name() {?
                 Ok(Node::new(Kind::PgRule, vec![Node::relation(view)?]).text(name.text))
             }
             / enabled(mode.postgres) kw("do") (kw("language") kw("plpgsql"))? body:sql_body() {

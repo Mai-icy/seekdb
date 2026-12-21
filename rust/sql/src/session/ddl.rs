@@ -126,6 +126,7 @@ mod schema;
 mod partition;
 mod create_as;
 mod checks;
+mod rule;
 mod foreign_key;
 mod routine;
 mod support;
@@ -628,11 +629,18 @@ impl Session {
                 let resolver = self.instance.catalog()?.resolver(&snapshot).with_search_path(self.search_path());
                 support::execute(&ddl, resolver, syntax, self.search_path(), notices)?
             }
-            Rule { update, view, name, target } => {
-                let owner = self.lookup_name(tx, view)?;
-                let target = target.map(|table| self.lookup_name(tx, table)).transpose()?;
-                ddl.change_insert_rule(owner, name, target, update)?;
-                if target.is_some() { "CREATE RULE" } else { "DROP RULE" }
+            Rule { owner, name, definition, source } => {
+                let owner = self.lookup_name(tx, owner)?;
+                let command = if definition.is_some() { "CREATE RULE" } else { "DROP RULE" };
+                if let Some(rule) = definition {
+                    let snapshot = self.instance.engine().catalog_snapshot(tx)?;
+                    let resolver = self.instance.catalog()?.resolver(&snapshot).with_search_path(self.search_path());
+                    let definition = self.bind_rule(owner, resolver, rule, source)?;
+                    ddl.change_rule(owner, name, Some(definition))?;
+                } else {
+                    ddl.change_rule(owner, name, None)?;
+                }
+                command
             }
             Maintenance { table, vacuum, analyze, columns } => {
                 let name = self.lookup_name(tx, table)?;

@@ -29,7 +29,7 @@ mod views;
 mod references;
 mod deferred;
 pub(crate) use deferred::DeferredChecks;
-pub(crate) use write::{Writer, RowInsert, InsertInput};
+pub(crate) use write::{Writer, RowInsert};
 
 /// A relation version identifies a catalog object. Its separate scan
 /// bindings may have different ONLY clauses and partition restrictions.
@@ -75,7 +75,6 @@ impl VirtualSource {
 }
 
 pub(crate) struct Binding {
-    pub(crate) update_actions: Vec<views::UpdateAction>,
     pub(crate) table: Relation,
     selected: Option<Vec<usize>>,
 }
@@ -141,13 +140,9 @@ impl Access<'_> {
     }
 
     pub fn bind(&self, table: Relation) -> BindingId {
-        self.bind_actions(table, Vec::new())
-    }
-
-    fn bind_actions(&self, table: Relation, update_actions: Vec<views::UpdateAction>) -> BindingId {
         let mut bindings = self.bindings.borrow_mut();
         let id = BindingId { version: table.version(), source: ScanSource::Stored(bindings.len()) };
-        bindings.push(Binding { table, selected: None, update_actions });
+        bindings.push(Binding { table, selected: None });
         id
     }
 
@@ -307,7 +302,7 @@ impl Access<'_> {
     pub(crate) fn inherited_write(
         &self, source: TableReference<'_>,
     ) -> error::Result<WriteTable<BindingId>> {
-        self.open_write(source, None, None)
+        self.open_write(source, None, None, None)
     }
 
     pub(crate) fn write_target(
@@ -316,7 +311,17 @@ impl Access<'_> {
         kind: &crate::WriteKind,
         descendants: Option<&mut Vec<Relation>>,
     ) -> error::Result<WriteTable<BindingId>> {
-        self.open_write(source, Some(kind), descendants)
+        self.open_write(source, Some(kind), descendants, None)
+    }
+
+    pub(crate) fn rule_target(&self, rule: &catalog::RuleAction) -> error::Result<WriteTable<BindingId>> {
+        let source = TableReference { schema: Some(rule.schema.as_bytes()), name: rule.name.as_bytes() };
+        let kind = match rule.statement {
+            query::BoundWrite::Insert(_) => crate::WriteKind::Insert,
+            query::BoundWrite::Update { .. } => crate::WriteKind::Update,
+            query::BoundWrite::Delete { .. } => crate::WriteKind::Delete,
+        };
+        self.open_write(source, Some(&kind), None, Some(rule))
     }
 
     fn open_write(
@@ -324,113 +329,111 @@ impl Access<'_> {
         source: TableReference<'_>,
         kind: Option<&crate::WriteKind>,
         descendants: Option<&mut Vec<Relation>>,
+        action: Option<&catalog::RuleAction>,
     ) -> error::Result<WriteTable<BindingId>> {
         let name = table_name(source)?;
         let mode = engine::ObjectLockMode::RowExclusive;
         let insert = matches!(kind, Some(crate::WriteKind::Insert));
-        let mut access = None;
-        let mut base_reads = None;
-        let mut actions = Vec::new();
-        let mut views = Vec::new();
-        let (table, projection) = self.locked_relation(name, mode, false, |relation| {
-            if let Some(kind) = kind {
-                access = relation.column_access(self.actor()?, None, views::privilege(kind), true)?;
-            }
-            if let Some(kind) = kind.filter(|_| relation.is_view()) {
-                let schema = relation.name().schema.as_bytes().to_vec();
-                if insert {
-                    if let Some(rule) = relation.insert_projection()? {
-                        let target = catalog::TableName { schema: &rule.schema, table: &rule.name };
-                        let dest = self.locked_relation(target, mode, false, |r| {
-                            r.authorize(self.actor()?, Some(relation.oid()), Privileges::INSERT)?;
-                            Ok(r.open_for_write(self.path)?)
-                        })?
-                            .filter(|r| r.oid() == rule.target).ok_or(
-                                engine::TransactionError::Outcome(error::transaction::Failure::StaleSchema)
-                            )?;
-                        return Ok((dest, Some((schema, rule.columns))));
+        self.locked_relation(name, mode, false, |relation| {
+            let access = if let Some(rule) = action {
+                if relation.oid() != rule.target {
+                    return Err(engine::TransactionError::Outcome(error::transaction::Failure::StaleSchema).into());
+                }
+                let kind = kind.ok_or_else(sql_error::unsupported)?;
+                let actor = if rule.view.is_some() { self.actor()? } else { rule.owner };
+                relation.column_access(actor, rule.view, views::privilege(kind), true)?
+            } else if let Some(kind) = kind {
+                relation.column_access(self.actor()?, None, views::privilege(kind), true)?
+            } else {
+                None
+            };
+            let rules = match kind {
+                Some(kind) => relation.write_rules(views::event(kind))?,
+                None => Vec::new(),
+            };
+            let route = if let Some(kind) = kind.filter(|_| relation.is_view()) {
+                // INSTEAD views need only a logical descriptor for binding.
+                // No storage, target defaults or physical IDs enter NEW.
+                if rules.iter().any(|rule| rule.instead && rule.condition.is_none())
+                    && (insert || rules.iter().all(|rule| rule.actions.is_empty())) {
+                    let catalog = view_metadata(&relation)?;
+                    return Ok(WriteTable {
+                        rules,
+                        via_view: true,
+                        base_reads: None,
+                        views: Vec::new(),
+                        access,
+                        virtuals: Default::default(),
+                        columns: catalog.columns.iter().zip(relation.view_defaults()?)
+                            .map(|(col, value)| WriteColumn {
+                                primary: false, id: col.id, sql_type: col.column_type.sql_type.clone(),
+                                default: value.map_or(ColumnDefault::Absent, |value| ColumnDefault::Expression {
+                                    value: std::sync::Arc::new(value), program: Default::default(),
+                                }),
+                            }).collect(),
+                        catalog,
+                        handle: None,
+                        name: source.name.to_vec(),
+                    });
+                }
+                self.writable_view(relation, kind, 0)?
+            } else {
+                if !insert && relation.has_ordinary_children() {
+                    if !rules.is_empty() || action.is_some() { return Err(sql_error::unsupported()); }
+                    if let Some(children) = descendants {
+                        let family = relation.open_for_scan()?;
+                        children.extend(family.leaves().iter().skip(1).cloned());
                     }
                 }
-                let route = self.writable_view(relation, kind, 0)?;
-                base_reads = route.base_reads;
-                views = route.views;
-                actions = route.actions;
-                return Ok((route.base, None));
-            }
-            if !insert && relation.has_ordinary_children() {
-                if let Some(children) = descendants {
-                    let family = relation.open_for_scan()?;
-                    children.extend(family.leaves().iter().skip(1).cloned());
+                views::ViewWrite {
+                    base: relation.open_for_write(self.path)?,
+                    base_reads: None,
+                    views: Vec::new(),
+                    rules,
                 }
+            };
+            let table = route.base;
+            if table.is_system() {
+                return Err(sql_error::unsupported());
             }
-            Ok((relation.open_for_write(self.path)?, None))
-        })?
-            .ok_or_else(|| crate::diagnostic::missing_relation(name.table))?;
-        if table.is_system() {
-            return Err(sql_error::unsupported());
-        }
-        let mut columns: Vec<_> = table
-            .codec()
-            .columns()
-            .iter()
-            .enumerate()
-            .map(|(slot, column)| WriteColumn {
-                primary: slot == table.codec().primary_slot(),
-
-                id: column.id,
-                sql_type:column.column_type.sql_type.clone(),
-                default: match table.default_expression(slot) {
-                    None if let Some((always, _)) = table.identity_sequence(slot) => {
-                        ColumnDefault::Identity { always }
-                    }
-                    Some(value) => ColumnDefault::Expression {
-                        value,
-                        program: Default::default(),
+            let columns = table
+                .codec()
+                .columns()
+                .iter()
+                .enumerate()
+                .map(|(slot, column)| WriteColumn {
+                    primary: slot == table.codec().primary_slot(),
+                    id: column.id,
+                    sql_type: column.column_type.sql_type.clone(),
+                    default: match table.default_expression(slot) {
+                        None if let Some((always, _)) = table.identity_sequence(slot) => {
+                            ColumnDefault::Identity { always }
+                        }
+                        Some(value) => ColumnDefault::Expression {
+                            value,
+                            program: Default::default(),
+                        },
+                        None => table
+                            .codec()
+                            .default_value(slot)
+                            .cloned()
+                            .map_or(ColumnDefault::Absent, ColumnDefault::Constant),
                     },
-                    None => table
-                        .codec()
-                        .default_value(slot)
-                        .cloned()
-                        .map_or(ColumnDefault::Absent, ColumnDefault::Constant),
-                },
+                })
+                .collect();
+            Ok(WriteTable {
+                rules: route.rules,
+                via_view: !route.views.is_empty() || action.is_some(),
+                base_reads: route.base_reads,
+                views: route.views,
+                access,
+                virtuals: table.virtual_columns().clone(),
+                catalog: table.metadata(),
+                handle: Some(self.bind(table)),
+                name: source.name.to_vec(),
+                columns,
             })
-            .collect();
-        let mut catalog = table.metadata();
-        let via_view = projection.is_some() || !views.is_empty();
-        if let Some((schema, fields)) = projection {
-            catalog.schema = schema;
-            let mut visible = Vec::with_capacity(fields.len());
-            for field in fields {
-                let mut attr = catalog.columns.iter().find(|c| c.id == field.target_id)
-                    .ok_or(catalog::Error::InvalidCatalog)?.clone();
-                attr.name = field.name.into_bytes();
-                visible.push(attr);
-                let dest = columns.iter_mut().find(|c| c.id == field.target_id)
-                    .ok_or(catalog::Error::InvalidCatalog)?;
-                // NEW in an explicit rule starts at NULL.
-                dest.default = match field.default {
-                    Some(value) => ColumnDefault::Expression {
-                        value: value.into(), program: Default::default(),
-                    },
-                    None => ColumnDefault::Constant(values::ScalarValue::NULL),
-                };
-            }
-            if let Some(access) = &mut access {
-                access.project(visible.iter().map(|c| c.id));
-            }
-            catalog.columns = visible;
-        }
-        Ok(WriteTable {
-            via_view,
-            base_reads,
-            views,
-            access,
-            virtuals: table.virtual_columns().clone(),
-            catalog,
-            handle: self.bind_actions(table, actions),
-            name: source.name.to_vec(),
-            columns,
-        })
+        })?.ok_or_else(|| crate::diagnostic::missing_relation(name.table))
     }
 }
 

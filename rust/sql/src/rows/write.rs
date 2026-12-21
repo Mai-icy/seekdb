@@ -36,14 +36,10 @@ pub(crate) struct Writer<'a> {
 
 pub(crate) struct RowInsert<'a> {
     pub before: bool,
-    pub input: InsertInput,
+    pub old: bool,
+    pub plan: crate::CompiledWrite<super::BindingId>,
     pub target: Relation,
     pub writer: Writer<'a>,
-}
-
-pub(crate) enum InsertInput {
-    Record { old: bool, plan: crate::CompiledWrite<super::BindingId> },
-    Projection(Vec<(usize, usize)>),
 }
 
 /// Project a transition row as soon as it is available. For a loop whose
@@ -119,17 +115,8 @@ impl Writer<'_> {
         new: &[ScalarValue],
     ) -> error::Result<()> {
         for action in self.row_actions.iter_mut().filter(|a| a.before == before) {
-            let (row, plan) = match &action.input {
-                InsertInput::Projection(slots) => {
-                    let mut row = vec![ScalarValue::NULL; action.target.codec().columns().len()];
-                    for &(src, dest) in slots {
-                        row[dest] = new[src].clone();
-                    }
-                    action.writer.direct().insert(&action.target, &row)?;
-                    continue;
-                }
-                InsertInput::Record { old: prior, plan } => (if *prior { old } else { new }, plan),
-            };
+            let row = if action.old { old } else { new };
+            let plan = &action.plan;
             let mut fields = Vec::new();
             let mut types = Vec::new();
             for (value,column) in row.iter().zip(storage.codec().columns()) {

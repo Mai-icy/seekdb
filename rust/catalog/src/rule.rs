@@ -12,123 +12,97 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! INSERT ... SELECT NEW.* rules store the resolved output attribute numbers.
-//! Table and column renames do not change the assignment targets.
+//! DML rules persist bound statements. Resolve names, defaults and grants
+//! on the statement snapshot, independently of the current search path.
 use super::*;
+use query::codec::{rule::Definition, References};
+use sql_types::postgres::RuleEvent;
 
-pub struct InsertProjection {
+pub struct RuleDefinition<T> {
+    pub event: RuleEvent,
+    pub instead: bool,
+    pub owner: Oid,
+    pub targets: Vec<T>,
+    pub body: Definition,
+}
+
+pub struct WriteRule {
+    pub instead: bool,
+    pub condition: Option<query::Expr>,
+    pub actions: Vec<RuleAction>,
+}
+
+pub struct RuleAction {
+    pub owner: Oid,
+    pub view: Option<Oid>,
     pub target: Oid,
     pub schema: String,
     pub name: String,
-    pub columns: Vec<InsertField>,
+    pub statement: query::BoundWrite,
 }
 
-pub struct InsertField {
-    pub name: String,
-    pub target_id: u64,
-    pub default: Option<query::Expr>,
-}
-
-pub(crate) struct InsertAction {
-    pub target: Oid,
-    pub attributes: Vec<i64>,
-}
-
-impl InsertAction {
-    pub(crate) fn encode(&self) -> String {
-        let mut action = format!("INSERT {} NEW", self.target.0);
-        for number in &self.attributes {
-            action.push(' ');
-            action.push_str(&number.to_string());
-        }
-        action
-    }
-
-    pub(crate) fn decode(rule: &Rewrite) -> Result<Self> {
-        let mut words = rule.ev_action.split_ascii_whitespace();
-        if !matches!((rule.ev_type.as_str(), rule.is_instead), ("3", 1) | ("2", 0))
-            || rule.ev_qual != "<>"
-            || rule.ev_enabled != "O"
-            || words.next() != Some("INSERT")
-        {
-            return Err(Error::InvalidCatalog);
-        }
-        let target = Oid(words
-            .next()
-            .and_then(|s| s.parse().ok())
-            .ok_or(Error::InvalidCatalog)?);
-        if words.next() != Some("NEW") {
-            return Err(Error::InvalidCatalog);
-        }
-        let attributes = words
-            .map(|s| s.parse().map_err(|_| Error::InvalidCatalog))
-            .collect::<Result<Vec<_>>>()?;
-        if attributes.is_empty()
-            || attributes[0] <= 0
-            || attributes.windows(2).any(|pair| pair[0] >= pair[1])
-        {
-            return Err(Error::InvalidCatalog);
-        }
-        Ok(Self { target, attributes })
-    }
-
-    pub(crate) fn dependencies(&self, rule: &Rewrite) -> Result<Vec<DependencyEdge>> {
-        let dependent = ObjectAddress::rule(rule.oid);
-        let mut deps = vec![DependencyEdge {
-            dependent,
-            referenced: ObjectAddress::relation(rule.ev_class),
-            kind: DependencyKind::Auto,
-        }];
-        for &num in &self.attributes {
-            deps.push(DependencyEdge {
-                dependent,
-                referenced: ObjectAddress::column(self.target, num)?,
-                kind: DependencyKind::Normal,
-            });
-        }
-        Ok(deps)
-    }
-
-    pub(crate) fn project(&self, read: Reader<'_>, view: Oid) -> Result<InsertProjection> {
-        let target = read.require::<Class>(self.target)?;
-        let schema = read.require::<Namespace>(target.relnamespace)?.nspname;
-        let source = read.attributes(view)?;
-        if source.len() < self.attributes.len() || !matches!(target.relkind.as_str(), "r" | "p") {
-            return Err(Error::InvalidCatalog);
-        }
-        let mut columns = Vec::with_capacity(self.attributes.len());
-        for (field, &number) in source.iter().zip(&self.attributes) {
-            let dest = read.require::<Attribute>((i64::from(self.target) << 16) | number)?;
-            if dest.attisdropped != 0
-                || dest.atttypid != field.atttypid
-                || dest.atttypmod != field.atttypmod
-            {
-                return Err(Error::InvalidCatalog);
-            }
-            let default = read.view_default(field)?;
-            columns.push(InsertField {
-                name: field.attname.clone(),
-                target_id: dest._id.try_into()?,
-                default,
-            });
-        }
-        Ok(InsertProjection {
-            target: self.target,
-            schema,
-            name: target.relname,
-            columns,
-        })
-    }
+pub(crate) fn dependencies(rule: &Rewrite, refs: &References) -> Result<Vec<DependencyEdge>> {
+    let dependent = ObjectAddress::rule(rule.oid);
+    let mut edges = DependencyEdge::references(dependent, refs, None)?;
+    edges.push(DependencyEdge {
+        dependent,
+        referenced: ObjectAddress::relation(rule.ev_class),
+        kind: DependencyKind::Auto,
+    });
+    Ok(edges)
 }
 
 impl Reader<'_> {
+    pub(crate) fn rule_definition(self, rule: &Rewrite) -> Result<(Definition, References)> {
+        if rule.ev_enabled != "O" {
+            return Err(Error::InvalidCatalog);
+        }
+        let event = match rule.ev_type.as_str() {
+            "2" => RuleEvent::Update,
+            "3" => RuleEvent::Insert,
+            "4" => RuleEvent::Delete,
+            _ => return Err(Error::InvalidCatalog),
+        };
+        Definition::decode(rule.ev_class, event, &rule.ev_qual, &rule.ev_action, &self.resolver())
+            .map_err(|_| Error::InvalidCatalog)
+    }
+
+    pub(crate) fn write_rule(self, rule: &Rewrite, owner: &Class) -> Result<WriteRule> {
+        let (def, _) = self.rule_definition(rule)?;
+        let actions = def
+            .actions
+            .into_iter()
+            .map(|action| {
+                let target = self.require::<Class>(action.target)?;
+                if !matches!(target.relkind.as_str(), "r" | "p") {
+                    return Err(Error::InvalidCatalog);
+                }
+                Ok(RuleAction {
+                    owner: owner.relowner,
+                    view: (owner.relkind == "v").then_some(owner.oid),
+                    target: target.oid,
+                    schema: self.require::<Namespace>(target.relnamespace)?.nspname,
+                    name: target.relname,
+                    statement: action.statement,
+                })
+            })
+            .collect::<Result<_>>()?;
+        Ok(WriteRule {
+            instead: rule.is_instead != 0,
+            condition: def.condition,
+            actions,
+        })
+    }
+
     pub(crate) fn view_default(self, field: &Attribute) -> Result<Option<query::Expr>> {
         if field.atthasdef == 0 {
             return Ok(None);
         }
-        let d = self.lookup::<DefaultExpr>(Oid(2656), &pair(field.attrelid, field.attnum))?
+        let d = self
+            .lookup::<DefaultExpr>(Oid(2656), &pair(field.attrelid, field.attnum))?
             .ok_or(Error::InvalidCatalog)?;
         query::codec::decode_default(d.adbin.as_bytes(), &self.resolver())
-            .map(Some).map_err(|_| Error::InvalidCatalog)
+            .map(Some)
+            .map_err(|_| Error::InvalidCatalog)
     }
 }

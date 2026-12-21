@@ -159,7 +159,7 @@ impl Session {
                     report.hint = Some("To enable copying to a view, provide an INSTEAD OF INSERT trigger.".into());
                     return Err(report.into());
                 }
-                (access.resolve(&write.handle)?, Some(write), None)
+                (access.resolve(write.handle.as_ref().ok_or(catalog::Error::InvalidCatalog)?)?, Some(write), None)
             }
         };
         let fields = fields(&table, syntax.columns, write.is_some())?;

@@ -38,17 +38,16 @@ impl<S: catalog_storage::SchemaChange> Ddl<'_, S> {
         self.execute(|catalog| Ok(catalog.stage_alter_view(name, change)?))
     }
 
-    pub fn change_insert_rule(
+    pub fn change_rule(
         &self,
-        view: TableName<'_>,
+        relation: TableName<'_>,
         rule: &str,
-        target: Option<TableName<'_>>,
-        update: bool,
+        definition: Option<catalog::RuleDefinition<TableName<'_>>>,
     ) -> error::Result<()> {
         self.execute(|catalog| {
-            match target {
-                Some(table) => catalog.stage_insert_rule(view, rule, table, update)?,
-                None => catalog.drop_rule(view, rule)?,
+            match definition {
+                Some(definition) => catalog.stage_rule(relation, rule, definition)?,
+                None => catalog.drop_rule(relation, rule)?,
             }
             Ok(())
         })

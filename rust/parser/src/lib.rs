@@ -85,7 +85,7 @@ pub use ddl::{
 };
 pub use ddl::{OutlineMutation, OutlineSyntax, OutlineSyntaxSource};
 pub use ddl::{
-    PartitionAction, PartitionBoundSyntax, PartitionDatumSyntax, StatementTrigger, SupportCommand,
+    PartitionAction, PartitionBoundSyntax, PartitionDatumSyntax, RuleSyntax, StatementTrigger, SupportCommand,
     SupportSyntax,
 };
 pub use diagnostic::ParseFailure;

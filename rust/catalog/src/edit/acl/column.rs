@@ -76,18 +76,6 @@ impl ColumnAccess {
             Err(Error::RelationPermission(self.kind, self.name.clone()))
         }
     }
-
-    /// The write binder uses destination IDs, but the caller names view columns.
-    pub fn project(&mut self, ids: impl Iterator<Item = u64>) {
-        let fields = std::mem::take(&mut self.columns);
-        for (i, id) in ids.enumerate() {
-            let modes = fields.get(&(i as u64 + 1)).copied().unwrap_or_default();
-            self.columns
-                .entry(id)
-                .and_modify(|p| *p = p.intersection(modes))
-                .or_insert(modes);
-        }
-    }
 }
 
 impl Reader<'_> {

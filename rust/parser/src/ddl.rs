@@ -1668,6 +1668,14 @@ pub(crate) fn drop_relations(node: &Node) -> &[Node] {
         list(node, Kind::TableList)
     }
 }
+pub struct RuleSyntax<'a> {
+    pub owner: TableNameSyntax<'a>,
+    pub event: Option<sql_types::postgres::RuleEvent>,
+    pub instead: bool,
+    pub condition: Option<&'a Node>,
+    pub actions: &'a [Node],
+}
+
 pub struct TableNameSyntax<'a> {
     pub table: &'a Node,
     pub schema: Option<&'a Node>,
@@ -2224,12 +2232,20 @@ impl Node {
         Some(SupportSyntax { kind: self.as_text(), name: TableNameSyntax::from_relation(&self.children[0]), command })
     }
 
-    pub fn pg_rule(&self) -> Option<(TableNameSyntax<'_>, Option<TableNameSyntax<'_>>, bool)> {
-        (self.kind == Kind::PgRule).then(|| (
-            TableNameSyntax::from_relation(&self.children[0]),
-            self.children.get(1).map(TableNameSyntax::from_relation),
-            self.value != 0,
-        ))
+    pub fn pg_rule(&self) -> Option<RuleSyntax<'_>> {
+        use sql_types::postgres::RuleEvent;
+        (self.kind == Kind::PgRule).then(|| RuleSyntax {
+            owner: TableNameSyntax::from_relation(&self.children[0]),
+            event: match self.value & 7 {
+                2 => Some(RuleEvent::Update),
+                3 => Some(RuleEvent::Insert),
+                4 => Some(RuleEvent::Delete),
+                _ => None,
+            },
+            instead: self.value & 8 != 0,
+            condition: self.children.get(1).filter(|n| n.kind != Kind::Missing),
+            actions: self.children.get(2..).unwrap_or_default(),
+        })
     }
 
     pub fn pg_maintenance(&self) -> Option<(TableNameSyntax<'_>, bool, bool, &[Node])> {

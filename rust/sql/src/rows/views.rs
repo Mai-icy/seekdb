@@ -23,13 +23,16 @@ pub(super) struct ViewWrite {
     pub base: Relation,
     pub base_reads: Option<catalog::ColumnAccess>,
     pub views: Vec<WriteView>,
-    pub actions: Vec<UpdateAction>,
+    pub rules: Vec<catalog::WriteRule>,
 }
 
-#[derive(Clone)]
-pub(crate) struct UpdateAction {
-    pub target: Relation,
-    pub slots: Vec<(usize, usize)>,
+pub(super) fn event(kind: &WriteKind) -> sql_types::postgres::RuleEvent {
+    use sql_types::postgres::RuleEvent;
+    match kind {
+        WriteKind::Insert => RuleEvent::Insert,
+        WriteKind::Update => RuleEvent::Update,
+        WriteKind::Delete => RuleEvent::Delete,
+    }
 }
 
 pub(super) fn privilege(kind: &WriteKind) -> Privileges {
@@ -78,8 +81,7 @@ impl Access<'_> {
                     true,
                 )?;
                 let route = if relation.is_view() {
-                    if matches!(kind, WriteKind::Insert) && relation.insert_projection()?.is_some()
-                    {
+                    if relation.write_rules(event(kind))?.iter().any(|r| r.instead && r.condition.is_none()) {
                         return Err(sql_error::unsupported());
                     }
                     self.writable_view(relation, kind, depth + 1)?
@@ -91,8 +93,8 @@ impl Access<'_> {
                         // The caller's own SELECT grants govern error details,
                         // even when the view owner authorizes the write.
                         base_reads: relation.column_access(self.actor()?, None, Privileges::default(), true)?,
+                        rules: relation.write_rules(event(kind))?,
                         base: relation.open_for_write(self.path)?,
-                        actions: Vec::new(),
                         views: Vec::new(),
                     }
                 };
@@ -103,53 +105,17 @@ impl Access<'_> {
         route
             .views
             .push(WriteView::new(&view, kind, mapping, access)?);
-        if !matches!(kind, WriteKind::Update) {
-            return Ok(route);
+        // View rules refer to this layer, but the write uses physical columns.
+        let mut rules = view.write_rules(event(kind))?;
+        for rule in &mut rules {
+            crate::write::map_view_rule(rule, &route.views)?;
         }
-        if let Some(rule) = view.update_projection()? {
-            let name = catalog::TableName {
-                schema: &rule.schema,
-                table: &rule.name,
-            };
-            let target = self
-                .locked_relation(name, RowExclusive, false, |r| {
-                    r.authorize(self.actor()?, Some(view.oid()), Privileges::INSERT)?;
-                    Ok(r.open_for_write(self.path)?)
-                })?
-                .filter(|r| r.oid() == rule.target)
-                .ok_or(engine::TransactionError::Outcome(
-                    error::transaction::Failure::StaleSchema,
-                ))?;
-            let visible = target
-                .codec()
-                .columns()
-                .iter()
-                .filter(|c| c.visibility == catalog_types::ColumnVisibility::Visible);
-            if target.has_triggers()
-                || target.is_system()
-                || target.oid() == route.base.oid()
-                || rule.columns.len() != visible.count()
-                || rule.columns.len() > view.view_columns()?.len()
-            {
-                return Err(sql_error::unsupported());
-            }
-            let mut slots = Vec::new();
-            for (index, dest) in rule.columns.into_iter().enumerate() {
-                let mut id = index as u64 + 1;
-                for layer in route.views.iter().rev() {
-                    id = layer.target(id, false)?;
-                }
-                let slot = |r: &Relation, id| {
-                    r.codec()
-                        .columns()
-                        .iter()
-                        .position(|c| c.id == id)
-                        .ok_or(catalog::Error::InvalidCatalog)
-                };
-                slots.push((slot(&route.base, id)?, slot(&target, dest.target_id)?));
-            }
-            route.actions.push(UpdateAction { target, slots });
+        // An unconditional replacement uses the base only to read images.
+        // Its own target will expand the base rules exactly once.
+        if rules.iter().any(|r| r.instead && r.condition.is_none()) {
+            route.rules.clear();
         }
+        route.rules.extend(rules);
         Ok(route)
     }
 }

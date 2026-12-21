@@ -384,8 +384,10 @@ impl Session {
             }
             Statement::Write(write) => {
                 let access = self.read_access()?;
+                let mut types = supplied.to_vec();
+                types.resize(count, None);
                 (
-                    write::WritePlan::compile(&access, write, hints)
+                    write::WritePlan::compile(&access, write, Parameters::Prepared(&types))
                         .map_err(|err| parsed.locate(err))?
                         .parameter_types(count),
                     Vec::new(),
