@@ -22,8 +22,8 @@ pub use access::key_comparison;
 pub use lower::{ColumnDefault, LoweredQuery, LoweredWrite, LoweringError, WriteColumn};
 pub use query::{generate, ColumnOrigin, ColumnOrigins, PlanCatalog, ScanTable};
 
-use ::query::BoundWrite;
-use executor::plan::PrimaryKeySelection;
+use ::query::{BoundWrite, Predicate};
+use executor::plan::{write::WriteRows, PrimaryKeySelection};
 
 /// Compile a bound schema expression against the actual physical column order.
 pub fn row_expression(
@@ -46,9 +46,22 @@ pub fn plan_write(write: BoundWrite, columns: &[WriteColumn]) -> Result<LoweredW
     let selection = match &write {
         BoundWrite::Insert(_) => PrimaryKeySelection::Full,
         BoundWrite::Update { filter, .. } | BoundWrite::Delete { filter } => {
-            let keys = access::search_keys(filter);
-            access::primary_access(&keys, columns.iter().find(|column| column.primary).map(|column| column.id))
+            let primary = columns.iter().find(|column| column.primary).map(|column| column.id);
+            write_selection(filter, primary)
         }
     };
     lower::generate_write(write, columns, selection)
+}
+
+fn write_selection(filter: &[Predicate], primary: Option<u64>) -> PrimaryKeySelection {
+    access::primary_access(&access::search_keys(filter), primary)
+}
+
+/// Scan the same event rows as a write, without generating its assignments.
+pub fn plan_write_scan(
+    filter: &[Predicate],
+    columns: &[u64],
+    primary: Option<u64>,
+) -> Result<WriteRows, LoweringError> {
+    lower::generate_write_scan(filter, columns, write_selection(filter, primary))
 }

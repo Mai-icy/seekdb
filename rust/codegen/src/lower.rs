@@ -459,7 +459,7 @@ pub(super) fn output_column(expression: &Expr) -> Result<ColumnDesc, LoweringErr
 }
 
 mod write;
-pub use write::{generate_write, ColumnDefault, LoweredWrite, WriteColumn};
+pub use write::{generate_write, generate_write_scan, ColumnDefault, LoweredWrite, WriteColumn};
 
 #[cfg(test)]
 mod tests {

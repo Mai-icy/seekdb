@@ -70,7 +70,7 @@ pub fn generate_write(
                 }
                 compiled.push(row);
             }
-            WriteOperation::Insert(compiled)
+            WriteOperation::Insert { rows: compiled, exclude: Vec::new() }
         }
         BoundWrite::Update {
             filter,
@@ -94,6 +94,16 @@ pub fn generate_write(
         parameter_types: lowering.parameter_types(),
         operation,
     })
+}
+
+/// Lower only the source scan for a rule action, with the same key
+/// selection and residual tests as a write against this relation.
+pub fn generate_write_scan(
+    filter: &[query::Predicate],
+    columns: &[u64],
+    selection: PrimaryKeySelection,
+) -> Result<WriteRows, LoweringError> {
+    select_rows(&mut Lowering::new(columns), filter, selection)
 }
 
 fn select_rows(

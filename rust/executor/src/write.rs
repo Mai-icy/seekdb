@@ -91,11 +91,19 @@ pub fn execute_write<W: StatementWriter>(
     let execution = control.execution();
     let eval = eval.with_control(&execution);
     match operation {
-        WriteOperation::Insert(rows) => {
-            let count = rows.len() as u64;
+        WriteOperation::Insert { rows, exclude } => {
+            let mut count = 0;
             let layout = W::layout(storage);
-            for (index, assignments) in rows.iter().enumerate() {
+            'input: for (index, assignments) in rows.iter().enumerate() {
                 control.check()?;
+                if let Some(tests) = exclude.get(index) {
+                    for test in tests {
+                        if test.evaluate_without_row(parameters, eval)?.truth().map_err(Error::from)? == scalar::Truth::True {
+                            continue 'input;
+                        }
+                    }
+                }
+                count += 1;
                 let mut row = Row::nulls(layout);
                 for assignment in assignments {
                     let assignment_site = Some(AssignmentSite { column: W::column_id(storage, assignment.slot.0), row: index as u64 + 1 });
@@ -146,7 +154,7 @@ pub fn execute_write<W: StatementWriter>(
     }
 }
 
-fn read_images<W: StatementWriter>(
+pub fn read_images<W: StatementWriter>(
     input: &WriteRows,
     writer: &mut W,
     storage: &W::Storage,

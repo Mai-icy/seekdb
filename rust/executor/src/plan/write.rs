@@ -37,7 +37,11 @@ pub struct WriteRows {
 }
 
 pub enum WriteOperation {
-    Insert(Vec<Vec<Assignment>>),
+    Insert {
+        rows: Vec<Vec<Assignment>>,
+        /// Per-row INSTEAD conditions. NULL, like false, keeps the input.
+        exclude: Vec<Vec<Arc<PhysicalExpr>>>,
+    },
     Update {
         rows: WriteRows,
         assignments: Vec<Assignment>,
