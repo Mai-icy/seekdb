@@ -1,0 +1,22 @@
+rust/optimizer/src/path/scan.rs
+  s_448d4abcaebd32::t_891684d2914820 24,26-35,38,45-47,151
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "4bec4a61c77e2ef7bb2c99ad918366dfd33e766e",
+  "prompts": {},
+  "sessions": {
+    "s_448d4abcaebd32": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282cb-8501-7d83-b82e-64eaceba16c4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_891684d2914820": 3
+  }
+}
