@@ -12,7 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Normalize bound predicates and expressions before logical planning.
+//! Rewrite bound statements before planning. No optimizer or executor dependencies.
+
+pub mod write;
 
 use query::{Expr, LogicalOperator, Predicate, Query, RangeTableEntry, SetInput, Source};
 
@@ -152,16 +154,52 @@ fn predicate(value: &mut Predicate) {
     };
 }
 
-/// Expand each range-table entry independently, keeping the outer scope
-/// and projection intact. Siblings may reference the same view.
-pub fn expand<E>(
-    block: &mut Query<'_>,
-    resolve: &mut impl FnMut(
-        &query::RelationRef<'_>,
-        &[query::codec::Oid],
-    ) -> Result<Option<Box<Query<'static>>>, E>,
-) -> Result<(), E> {
-    expand_block(block, resolve, &mut Vec::new())
+pub enum Failure {
+    Recursion,
+    Limit,
+}
+
+/// Shared rewrite policy. Each invocation owns its expansion budget.
+pub struct Rewriter<E> {
+    fail: fn(Failure) -> E,
+}
+
+impl<E> Rewriter<E> {
+    pub const fn new(fail: fn(Failure) -> E) -> Self {
+        Self { fail }
+    }
+
+    fn visit<K: PartialEq>(&self, path: &[K], key: &K, visited: &mut usize) -> Result<(), E> {
+        if path.contains(key) {
+            return Err((self.fail)(Failure::Recursion));
+        }
+        *visited += 1;
+        if path.len() >= 32 || *visited > 4096 {
+            return Err((self.fail)(Failure::Limit));
+        }
+        Ok(())
+    }
+
+    /// Resolve each view in the context of its immediate parent. A sibling
+    /// reference to the same view is independent of the active path.
+    pub fn expand_views(
+        &self,
+        block: &mut Query<'_>,
+        views: &std::collections::BTreeSet<query::codec::Oid>,
+        mut resolve: impl FnMut(
+            &query::RelationRef<'_>,
+            Option<query::codec::Oid>,
+        ) -> Result<Option<Box<Query<'static>>>, E>,
+    ) -> Result<(), E> {
+        let mut visited = 0;
+        expand_block(block, &mut |reference, path| {
+            if path.is_empty() && !views.contains(&reference.id) {
+                return Ok(None);
+            }
+            self.visit(path, &reference.id, &mut visited)?;
+            resolve(reference, path.last().copied())
+        }, &mut Vec::new())
+    }
 }
 
 fn expand_block<E>(
@@ -201,10 +239,18 @@ fn expand_block<E>(
         expand_block(&mut cte.query, resolve, path)?;
     }
     if let Some(set) = &mut block.set {
-        if let SetInput::Compound(branches) = &mut set.input {
-            for branch in branches {
-                expand_block(&mut branch.query, resolve, path)?;
+        match &mut set.input {
+            SetInput::Compound(branches) => {
+                for branch in branches {
+                    expand_block(&mut branch.query, resolve, path)?;
+                }
             }
+            SetInput::Recursive(branches) => {
+                for branch in branches.iter_mut() {
+                    expand_block(branch, resolve, path)?;
+                }
+            }
+            SetInput::Values { .. } => {}
         }
     }
     Ok(())
