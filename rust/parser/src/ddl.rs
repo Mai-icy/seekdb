@@ -1668,9 +1668,13 @@ pub(crate) fn drop_relations(node: &Node) -> &[Node] {
         list(node, Kind::TableList)
     }
 }
+pub enum RuleCommand<'a> {
+    Create { replace: bool, definition: RuleSyntax<'a> },
+    Drop { if_exists: bool },
+}
+
 pub struct RuleSyntax<'a> {
-    pub owner: TableNameSyntax<'a>,
-    pub event: Option<sql_types::postgres::RuleEvent>,
+    pub event: sql_types::postgres::RuleEvent,
     pub instead: bool,
     pub condition: Option<&'a Node>,
     pub actions: &'a [Node],
@@ -2232,20 +2236,26 @@ impl Node {
         Some(SupportSyntax { kind: self.as_text(), name: TableNameSyntax::from_relation(&self.children[0]), command })
     }
 
-    pub fn pg_rule(&self) -> Option<RuleSyntax<'_>> {
+    pub fn pg_rule(&self) -> Option<(TableNameSyntax<'_>, RuleCommand<'_>)> {
         use sql_types::postgres::RuleEvent;
-        (self.kind == Kind::PgRule).then(|| RuleSyntax {
-            owner: TableNameSyntax::from_relation(&self.children[0]),
-            event: match self.value & 7 {
-                2 => Some(RuleEvent::Update),
-                3 => Some(RuleEvent::Insert),
-                4 => Some(RuleEvent::Delete),
-                _ => None,
-            },
+        if self.kind != Kind::PgRule {
+            return None;
+        }
+        let owner = TableNameSyntax::from_relation(&self.children[0]);
+        let event = match self.value & 7 {
+            0 => return Some((owner, RuleCommand::Drop { if_exists: self.value & 32 != 0 })),
+            2 => RuleEvent::Update,
+            3 => RuleEvent::Insert,
+            4 => RuleEvent::Delete,
+            _ => return None,
+        };
+        let definition = RuleSyntax {
+            event,
             instead: self.value & 8 != 0,
             condition: self.children.get(1).filter(|n| n.kind != Kind::Missing),
             actions: self.children.get(2..).unwrap_or_default(),
-        })
+        };
+        Some((owner, RuleCommand::Create { replace: self.value & 16 != 0, definition }))
     }
 
     pub fn pg_maintenance(&self) -> Option<(TableNameSyntax<'_>, bool, bool, &[Node])> {

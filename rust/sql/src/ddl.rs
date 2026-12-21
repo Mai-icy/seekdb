@@ -62,7 +62,7 @@ pub(crate) enum DdlStatement<'sql> {
     Rule {
         owner: TableReference<'sql>,
         name: &'sql str,
-        definition: Option<parser::RuleSyntax<'sql>>,
+        command: parser::RuleCommand<'sql>,
         source: &'sql [u8],
     },
     Maintenance {
@@ -362,14 +362,14 @@ pub(crate) fn prepare_ddl<'a>(
             DdlStatement::Support(node.support_object().ok_or_else(sql_error::syntax)?)
         }
         NodeKind::PgRule => {
-            let rule = node.pg_rule().ok_or_else(sql_error::syntax)?;
+            let (table, command) = node.pg_rule().ok_or_else(sql_error::syntax)?;
             let owner = TableReference {
-                schema: rule.owner.schema.map(Node::as_text), name: rule.owner.table.as_text(),
+                schema: table.schema.map(Node::as_text), name: table.table.as_text(),
             };
             DdlStatement::Rule {
                 owner,
                 name: std::str::from_utf8(node.as_text())?,
-                definition: rule.event.map(|_| rule),
+                command,
                 source,
             }
         }

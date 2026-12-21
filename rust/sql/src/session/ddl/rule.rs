@@ -14,22 +14,54 @@
 
 //! Bind both the rule predicate and every action while the defining
 //! session's names are still in scope. The catalog stores no SQL strings.
-use super::Session;
+use super::{missing_object, Ddl, Notices, Session};
 use crate::catalog::{Parameters, Snapshot};
 use binding::{DmlRuleScope, StatementContext};
 use catalog::{Resolver, TableName};
 use query::codec::rule::{Action, Definition};
 
+pub(super) fn drop_rule(
+    ddl: &Ddl<'_>,
+    resolver: Resolver<'_, '_>,
+    owner: TableName<'_>,
+    name: &str,
+    if_exists: bool,
+    notices: &mut Notices,
+) -> error::Result<()> {
+    use sql_error::SqlState;
+    let Some(relation) = resolver.relation(owner)? else {
+        if !owner.schema.is_empty() && resolver.namespace_oid(owner.schema)?.is_none() {
+            return missing_object(
+                "schema",
+                owner.schema,
+                SqlState::INVALID_SCHEMA_NAME,
+                if_exists,
+                notices,
+            );
+        }
+        return missing_object("relation", owner.table, SqlState::UNDEFINED_TABLE, if_exists, notices);
+    };
+    match ddl.drop_rule(relation.name(), name) {
+        Err(error)
+            if if_exists && matches!(error.find::<catalog::Error>(), Some(catalog::Error::MissingRule(..))) =>
+        {
+            notices.push((SqlState::SUCCESSFUL_COMPLETION, format!("{error}, skipping")));
+            Ok(())
+        }
+        result => result,
+    }
+}
+
 impl Session {
     pub(super) fn bind_rule<'a>(
         &self,
-        owner: TableName<'a>,
+        relation: catalog::ResolvedRelation<'a, 'a>,
         resolver: Resolver<'a, 'a>,
         syntax: parser::RuleSyntax<'a>,
         sql: &[u8],
     ) -> error::Result<catalog::RuleDefinition<TableName<'a>>> {
-        let event = syntax.event.ok_or_else(sql_error::syntax)?;
-        let relation = resolver.relation(owner)?.ok_or(catalog::Error::TableNotFound)?;
+        let event = syntax.event;
+        let owner = relation.name();
         let source = if relation.is_view() {
             crate::rows::view_metadata(&relation)?
         } else {

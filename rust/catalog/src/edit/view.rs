@@ -139,15 +139,7 @@ impl CatalogEdit<'_> {
         for attribute in attributes.iter().skip(existing) {
             w.insert(attribute)?;
         }
-        if old_rule.is_some() {
-            for dependency in w.read.outgoing(ObjectAddress::rule(rule.oid))? {
-                w.remove(&dependency)?;
-            }
-        }
-        w.change(old_rule.as_ref(), Some(&rule))?;
-        for edge in rule.dependencies(&references)? {
-            w.record_dependency(edge.dependent, edge.referenced, edge.kind)?;
-        }
+        w.store_rule(old_rule.as_ref(), &rule, rule.dependencies(&references)?)?;
         Ok(change)
     }
 

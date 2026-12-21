@@ -16,12 +16,35 @@ use super::*;
 use crate::rule::RuleDefinition;
 use catalog_storage::ObjectLockMode;
 
+impl Writer<'_> {
+    /// A replacement keeps the rule OID and incoming dependencies. Only
+    /// the objects referenced by the definition need to be recorded again.
+    pub(super) fn store_rule(
+        self,
+        previous: Option<&Rewrite>,
+        rule: &Rewrite,
+        dependencies: Vec<crate::DependencyEdge>,
+    ) -> Result<(), Error> {
+        if let Some(old) = previous {
+            for dependency in self.read.outgoing(ObjectAddress::rule(old.oid))? {
+                self.remove(&dependency)?;
+            }
+        }
+        self.change(previous, Some(rule))?;
+        for edge in dependencies {
+            self.record_dependency(edge.dependent, edge.referenced, edge.kind)?;
+        }
+        Ok(())
+    }
+}
+
 impl CatalogEdit<'_> {
     pub fn stage_rule(
         &self,
         relation: TableName<'_>,
         name: &str,
         definition: RuleDefinition<TableName<'_>>,
+        replace: bool,
     ) -> Result<(), Error> {
         check_name(name)?;
         let RuleDefinition {
@@ -39,10 +62,12 @@ impl CatalogEdit<'_> {
         if owner.oid != expected || targets.len() != body.actions.len() {
             return Err(Error::InvalidCatalog);
         }
-        for old in w.read.children::<Rewrite>(Oid(2693), owner.oid)? {
-            if old.rulename == name {
-                return Err(Error::RuleExists(name.into(), relation.table.into()));
-            }
+        if name == crate::view::RETURN {
+            return Err(Error::ReservedRuleName(relation.table.into()));
+        }
+        let previous = w.read.rewrite_rule(owner.oid, name)?;
+        if previous.is_some() && !replace {
+            return Err(Error::RuleExists(name.into(), relation.table.into()));
         }
         for (name, action) in targets.into_iter().zip(&body.actions) {
             let target = self.lock_definition(name, &["r", "p"], ObjectLockMode::RowExclusive)?;
@@ -56,20 +81,21 @@ impl CatalogEdit<'_> {
         let (ev_qual, ev_action, refs) = body
             .encode(owner.oid, event, &w.read.resolver())
             .map_err(|_| Error::UnsupportedView)?;
+        let (oid, ev_enabled) = match &previous {
+            Some(old) => (old.oid, old.ev_enabled.clone()),
+            None => (w.oid()?, "O".into()),
+        };
         let rule = Rewrite {
-            oid: w.oid()?,
+            oid,
             rulename: name.into(),
             ev_class: owner.oid,
             ev_type: event.code().into(),
-            ev_enabled: "O".into(),
+            ev_enabled,
             is_instead: instead.into(),
             ev_qual,
             ev_action,
         };
-        w.insert(&rule)?;
-        for dep in crate::rule::dependencies(&rule, &refs)? {
-            w.record_dependency(dep.dependent, dep.referenced, dep.kind)?;
-        }
+        w.store_rule(previous.as_ref(), &rule, crate::rule::dependencies(&rule, &refs)?)?;
         if owner.relhasrules == 0 {
             let mut next = owner.clone();
             next.relhasrules = 1;
@@ -78,13 +104,13 @@ impl CatalogEdit<'_> {
         w.invalidate_relation(owner.oid)
     }
 
-    pub fn drop_rule(&self, view: TableName<'_>, name: &str) -> Result<(), Error> {
-        let owner = self.lock_definition(view, &["v", "r"], ObjectLockMode::AccessExclusive)?;
-        let w = self.writer();
-        let rule = w
+    pub fn drop_rule(&self, relation: TableName<'_>, name: &str) -> Result<(), Error> {
+        let owner = self.lock_definition(relation, &["v", "r"], ObjectLockMode::AccessExclusive)?;
+        let rule = self
+            .writer()
             .read
-            .lookup::<Rewrite>(Oid(2693), &relation_name_key(owner.oid, name))?
-            .ok_or_else(|| Error::MissingRule(name.into(), view.table.into()))?;
+            .rewrite_rule(owner.oid, name)?
+            .ok_or_else(|| Error::MissingRule(name.into(), relation.table.into()))?;
         self.dependency_closure(&[ObjectAddress::rule(rule.oid)], DropBehavior::Restrict)?
             .apply()
     }

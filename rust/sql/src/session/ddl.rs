@@ -629,18 +629,23 @@ impl Session {
                 let resolver = self.instance.catalog()?.resolver(&snapshot).with_search_path(self.search_path());
                 support::execute(&ddl, resolver, syntax, self.search_path(), notices)?
             }
-            Rule { owner, name, definition, source } => {
-                let owner = self.lookup_name(tx, owner)?;
-                let command = if definition.is_some() { "CREATE RULE" } else { "DROP RULE" };
-                if let Some(rule) = definition {
-                    let snapshot = self.instance.engine().catalog_snapshot(tx)?;
-                    let resolver = self.instance.catalog()?.resolver(&snapshot).with_search_path(self.search_path());
-                    let definition = self.bind_rule(owner, resolver, rule, source)?;
-                    ddl.change_rule(owner, name, Some(definition))?;
-                } else {
-                    ddl.change_rule(owner, name, None)?;
+            Rule { owner, name, command, source } => {
+                let snapshot = self.instance.engine().catalog_snapshot(tx)?;
+                let resolver = self.instance.catalog()?.resolver(&snapshot).with_search_path(self.search_path());
+                let owner = table_name(owner)?;
+                match command {
+                    parser::RuleCommand::Create { replace, definition } => {
+                        let relation = resolver.relation(owner)?.ok_or(catalog::Error::TableNotFound)?;
+                        let owner = relation.name();
+                        let bound = self.bind_rule(relation, resolver, definition, source)?;
+                        ddl.create_rule(owner, name, bound, replace)?;
+                        "CREATE RULE"
+                    }
+                    parser::RuleCommand::Drop { if_exists } => {
+                        rule::drop_rule(&ddl, resolver, owner, name, if_exists, notices)?;
+                        "DROP RULE"
+                    }
                 }
-                command
             }
             Maintenance { table, vacuum, analyze, columns } => {
                 let name = self.lookup_name(tx, table)?;

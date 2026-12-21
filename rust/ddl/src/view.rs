@@ -38,19 +38,18 @@ impl<S: catalog_storage::SchemaChange> Ddl<'_, S> {
         self.execute(|catalog| Ok(catalog.stage_alter_view(name, change)?))
     }
 
-    pub fn change_rule(
+    pub fn create_rule(
         &self,
         relation: TableName<'_>,
         rule: &str,
-        definition: Option<catalog::RuleDefinition<TableName<'_>>>,
+        definition: catalog::RuleDefinition<TableName<'_>>,
+        replace: bool,
     ) -> error::Result<()> {
-        self.execute(|catalog| {
-            match definition {
-                Some(definition) => catalog.stage_rule(relation, rule, definition)?,
-                None => catalog.drop_rule(relation, rule)?,
-            }
-            Ok(())
-        })
+        self.execute(|catalog| Ok(catalog.stage_rule(relation, rule, definition, replace)?))
+    }
+
+    pub fn drop_rule(&self, relation: TableName<'_>, rule: &str) -> error::Result<()> {
+        self.execute(|catalog| Ok(catalog.drop_rule(relation, rule)?))
     }
 
     pub fn drop_views(

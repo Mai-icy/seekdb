@@ -2876,16 +2876,16 @@ peg::parser! {
             / enabled(mode.postgres) kw("drop") kind:support_kind() name:relation_name() behavior:drop_behavior() {?
                 Ok(Node::new(Kind::PgSupportDrop, vec![Node::relation(name)?]).text(kind).value(behavior))
             }
-            / enabled(mode.postgres) kw("create") kw("rule") name:dotted_ident() kw("as") kw("on")
+            / enabled(mode.postgres) kw("create") replace:(kw("or") kw("replace"))? kw("rule") name:dotted_ident() kw("as") kw("on")
               event:(kw("insert") { 3 } / kw("update") { 2 } / kw("delete") { 4 })
               kw("to") owner:relation_name() condition:(kw("where") e:expr(0) {e})? kw("do")
               instead:(kw("instead") { 8 } / kw("also")? { 0 }) action:rule_actions() {?
                 let mut children = vec![Node::relation(owner)?, condition.unwrap_or_else(Node::missing)];
                 children.extend(action);
-                Ok(Node::new(Kind::PgRule, children).text(name.text).value(event | instead))
+                Ok(Node::new(Kind::PgRule, children).text(name.text).value(event | instead | ((replace.is_some() as u64) << 4)))
             }
-            / enabled(mode.postgres) kw("drop") kw("rule") name:dotted_ident() kw("on") view:relation_name() {?
-                Ok(Node::new(Kind::PgRule, vec![Node::relation(view)?]).text(name.text))
+            / enabled(mode.postgres) kw("drop") kw("rule") exists:if_exists()? name:dotted_ident() kw("on") owner:relation_name() {?
+                Ok(Node::new(Kind::PgRule, vec![Node::relation(owner)?]).text(name.text).value((exists.is_some() as u64) << 5))
             }
             / enabled(mode.postgres) kw("do") (kw("language") kw("plpgsql"))? body:sql_body() {
                 body.with_kind(Kind::PgDo)

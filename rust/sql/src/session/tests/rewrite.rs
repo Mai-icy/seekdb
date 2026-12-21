@@ -523,3 +523,128 @@ fn boolean_assignments_and_where_types_match_direct_writes() {
     let rows = query(&mut s, "SELECT id FROM dst WHERE positive ORDER BY id").unwrap();
     assert_eq!(rows, vec![vec![ScalarValue::integer(1)], vec![ScalarValue::integer(2)]]);
 }
+
+#[test]
+fn replace_preserves_oid_and_switches_event_and_dependencies_across_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    let oid_query = "SELECT oid FROM pg_rewrite WHERE rulename = 'route'";
+    let oid;
+    {
+        let mut s = session(dir.path(), false);
+        run(&mut s, "CREATE TABLE src(id INT PRIMARY KEY, n INT, m INT)");
+        run(&mut s, "CREATE TABLE first_log(id INT PRIMARY KEY)");
+        run(&mut s, "CREATE TABLE second_log(id INT PRIMARY KEY)");
+        run(&mut s, "CREATE OR REPLACE RULE route AS ON INSERT TO src DO ALSO
+            INSERT INTO first_log VALUES (NEW.n)");
+        oid = query(&mut s, oid_query).unwrap();
+        assert_eq!(oid.len(), 1);
+        run(&mut s, "INSERT INTO src VALUES (1, 10, 20)");
+        ids(&mut s, "first_log", &[10]);
+        run(&mut s, "CREATE OR REPLACE RULE route AS ON DELETE TO src WHERE OLD.m > 0
+            DO INSTEAD INSERT INTO second_log VALUES (OLD.m)");
+        assert_eq!(query(&mut s, oid_query).unwrap(), oid);
+        run(&mut s, "DROP TABLE first_log");
+        run(&mut s, "ALTER TABLE src DROP COLUMN n");
+        assert!(query(&mut s, "DROP TABLE second_log").is_err());
+        assert!(query(&mut s, "ALTER TABLE src DROP COLUMN m").is_err());
+    }
+    let mut s = session(dir.path(), true);
+    assert_eq!(query(&mut s, oid_query).unwrap(), oid);
+    run(&mut s, "INSERT INTO src VALUES (2, -1)");
+    run(&mut s, "DELETE FROM src");
+    ids(&mut s, "src", &[1]);
+    ids(&mut s, "second_log", &[20]);
+}
+
+#[test]
+fn failed_and_rolled_back_replacements_keep_the_original_rule() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut s = session(dir.path(), false);
+    run(&mut s, "CREATE TABLE src(id INT PRIMARY KEY)");
+    run(&mut s, "CREATE TABLE dst(id INT PRIMARY KEY)");
+    run(&mut s, "CREATE RULE route AS ON INSERT TO src DO INSTEAD INSERT INTO dst VALUES (NEW.id)");
+    let err = query(&mut s, "CREATE RULE route AS ON INSERT TO src DO INSTEAD NOTHING").unwrap_err();
+    assert_eq!(crate::into_diagnostic(err).unwrap().state, sql_error::SqlState::DUPLICATE_OBJECT);
+    assert!(query(&mut s, "CREATE OR REPLACE RULE route AS ON INSERT TO src DO INSTEAD
+        INSERT INTO dst VALUES (NEW.missing)").is_err());
+    run(&mut s, "INSERT INTO src VALUES (1)");
+    run(&mut s, "BEGIN");
+    run(&mut s, "CREATE OR REPLACE RULE route AS ON INSERT TO src DO INSTEAD NOTHING");
+    run(&mut s, "INSERT INTO src VALUES (2)");
+    ids(&mut s, "dst", &[1]);
+    run(&mut s, "ROLLBACK");
+    run(&mut s, "INSERT INTO src VALUES (3)");
+    ids(&mut s, "src", &[]);
+    ids(&mut s, "dst", &[1, 3]);
+    assert!(query(&mut s, "DROP TABLE dst").is_err());
+}
+
+#[test]
+fn drop_if_exists_only_skips_missing_objects_and_reports_the_right_name() {
+    use sql_error::SqlState;
+    let dir = tempfile::tempdir().unwrap();
+    let mut s = session(dir.path(), false);
+    run(&mut s, "CREATE TABLE src(id INT PRIMARY KEY)");
+    run(&mut s, "CREATE RULE stop AS ON INSERT TO src DO INSTEAD NOTHING");
+    run(&mut s, "DROP RULE IF EXISTS stop ON src");
+    assert_eq!(s.drain_notices().count(), 0);
+    run(&mut s, "INSERT INTO src VALUES (1)");
+    ids(&mut s, "src", &[1]);
+    for (owner, label, state) in [
+        ("src", r#"rule "stop" for relation "src""#, SqlState::UNDEFINED_OBJECT),
+        ("absent", r#"relation "absent""#, SqlState::UNDEFINED_TABLE),
+        ("no_schema.absent", r#"schema "no_schema""#, SqlState::INVALID_SCHEMA_NAME),
+    ] {
+        let err = query(&mut s, &format!("DROP RULE stop ON {owner}")).unwrap_err();
+        assert_eq!(crate::into_diagnostic(err).unwrap().state, state);
+        run(&mut s, &format!("DROP RULE IF EXISTS stop ON {owner}"));
+        let notices: Vec<_> = s.drain_notices().map(|n| (n.severity, n.message)).collect();
+        assert_eq!(notices, [("NOTICE", format!("{label} does not exist, skipping"))]);
+    }
+    run(&mut s, "CREATE ROLE visitor");
+    run(&mut s, "SET ROLE visitor");
+    let err = query(&mut s, "DROP RULE IF EXISTS stop ON src").unwrap_err();
+    assert_eq!(crate::into_diagnostic(err).unwrap().state, SqlState::INSUFFICIENT_PRIVILEGE);
+}
+
+#[test]
+fn replace_cannot_overwrite_a_views_select_rule() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut s = session(dir.path(), false);
+    run(&mut s, "CREATE TABLE src(id INT PRIMARY KEY)");
+    run(&mut s, "INSERT INTO src VALUES (1)");
+    run(&mut s, "CREATE VIEW v AS SELECT id FROM src");
+    let err = query(&mut s, r#"CREATE OR REPLACE RULE "_RETURN" AS ON INSERT TO v DO INSTEAD NOTHING"#).unwrap_err();
+    assert_eq!(crate::into_diagnostic(err).unwrap().state, sql_error::SqlState::INVALID_OBJECT_DEFINITION);
+    assert!(query(&mut s, r#"DROP RULE IF EXISTS "_RETURN" ON v"#).is_err());
+    ids(&mut s, "v", &[1]);
+    run(&mut s, "CREATE OR REPLACE VIEW v AS SELECT id + 1 AS id FROM src");
+    ids(&mut s, "v", &[2]);
+}
+
+#[test]
+fn prepared_insert_in_another_session_tracks_replacement_and_drop() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = Instance::open(dir.path()).unwrap();
+    let config = Arc::new(Config::open(&dir.path().join("etc/test.conf"), Default::default()).unwrap());
+    let mut owner = Session::new(db.main.clone(), config.clone(), || false, 1);
+    let mut writer = Session::new(db.main, config, || false, 2);
+    run(&mut owner, "CREATE TABLE src(id INT PRIMARY KEY)");
+    run(&mut owner, "CREATE TABLE dst(id INT PRIMARY KEY)");
+    run(&mut owner, "CREATE OR REPLACE RULE route AS ON INSERT TO src DO INSTEAD
+        INSERT INTO dst VALUES (NEW.id + 10)");
+    let sql = b"INSERT INTO src VALUES ($1)";
+    let metadata = writer.describe_prepared(sql, &[]).unwrap();
+    let mut insert = |id| {
+        let values = [ScalarValue::integer(id)];
+        writer.query(sql, Some((&metadata, &values)), false, |_, _, _| Ok(())).unwrap();
+    };
+    insert(1);
+    run(&mut owner, "CREATE OR REPLACE RULE route AS ON INSERT TO src DO INSTEAD
+        INSERT INTO dst VALUES (NEW.id + 100)");
+    insert(2);
+    run(&mut owner, "DROP RULE IF EXISTS route ON src");
+    insert(3);
+    ids(&mut owner, "dst", &[11, 102]);
+    ids(&mut owner, "src", &[3]);
+}

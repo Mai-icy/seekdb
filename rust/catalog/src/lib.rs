@@ -232,6 +232,8 @@ pub enum Error {
     InvalidViewCheck(&'static str),
     #[error(r#"rule "{0}" for relation "{1}" already exists"#)]
     RuleExists(String, String),
+    #[error(r#"non-view rule for "{0}" must not be named "_RETURN""#)]
+    ReservedRuleName(String),
     #[error(r#"rule "{0}" for relation "{1}" does not exist"#)]
     MissingRule(String, String),
     #[error("cannot drop columns from view")]
