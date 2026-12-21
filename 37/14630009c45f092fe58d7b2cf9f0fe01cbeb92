@@ -1,0 +1,20 @@
+rust/sql/src/session/tests.rs
+  h_7188249216513d 29
+rust/sql/src/session/tests/rewrite.rs
+  h_7188249216513d 1-525
+tests/pgtest/cases/ddl/r/insert_rules.result
+  h_7188249216513d 1-19
+tests/pgtest/cases/ddl/t/insert_rules.test
+  h_7188249216513d 1-30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "3714630009c45f092fe58d7b2cf9f0fe01cbeb92",
+  "prompts": {},
+  "humans": {
+    "h_7188249216513d": {
+      "author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

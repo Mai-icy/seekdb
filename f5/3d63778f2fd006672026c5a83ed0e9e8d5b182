@@ -1,0 +1,31 @@
+src/query/api/query/session/ob_inner_sql_connection_access.h
+  s_f1dc34816960f8::t_1a04e18ac7c10b 27,31,36-37,58-70
+src/sql/ob_sql.cpp
+  s_f1dc34816960f8::t_c96b06dea20126 22,2407-2417
+src/sql/sql_source_inventory.bzl
+  s_f1dc34816960f8::t_c96b06dea20126 1562-1564
+src/observer/ob_inner_sql_result.h
+  s_f1dc34816960f8::t_1a04e18ac7c10b 55-60
+src/observer/ob_inner_sql_connection.cpp
+  s_f1dc34816960f8::t_1a04e18ac7c10b 1457-1473
+src/observer/ob_inner_sql_result.cpp
+  s_f1dc34816960f8::t_1a04e18ac7c10b 221-315
+src/query/api/query/engine/ob_operator.h
+  s_f1dc34816960f8::t_1a04e18ac7c10b 173-180
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "f53d63778f2fd006672026c5a83ed0e9e8d5b182",
+  "prompts": {},
+  "sessions": {
+    "s_f1dc34816960f8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a210c3-0e20-75b1-b60a-d77a0a9117d6",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

@@ -1,0 +1,101 @@
+tools/sirius/adapter_native_plan.py
+  s_f1dc34816960f8::t_91cf98e20612cd 1-53,55-395
+  s_f1dc34816960f8::t_4a60dd7251092e 54
+src/query/api/query/session/ob_inner_sql_connection_access.h
+  s_f1dc34816960f8::t_1a04e18ac7c10b 27,31,36-37,58-70
+src/share/system_variable/ob_system_variable_init.cpp
+  s_f1dc34816960f8::t_703b3bd76e3ce3 9899-9912,9919
+src/sql/engine/ob_physical_plan.h
+  s_f1dc34816960f8::t_2bfe9d98fb1375 75-76,408-409
+tools/sirius/adapter_service.py
+  s_f1dc34816960f8::t_4a60dd7251092e 327-329,333-334
+  s_f1dc34816960f8::t_5213a074b54400 1-326,330-332,335-383
+src/sql/ob_sql.cpp
+  s_f1dc34816960f8::t_c96b06dea20126 22,2407-2417
+src/sql/engine/sirius/sirius_query_result.cpp
+  s_f1dc34816960f8::t_9c12376f7c1e0d 1-758
+src/sql/executor/ob_execute_result.h
+  s_f1dc34816960f8::t_40ce11997cb666 62-72
+src/sql/engine/sirius/arrow_c_data.h
+  s_f1dc34816960f8::t_7736d75419838f 1-54
+tools/sirius/adapter.example.yaml
+  s_f1dc34816960f8::t_3a778a5a9f237f 1-13
+tools/sirius/wire.py
+  s_f1dc34816960f8::t_7451e6581c6565 1-54
+src/share/system_variable/ob_system_variable_init.json
+  s_f1dc34816960f8::t_0babcb4a7bac9c 10965-10978
+src/sql/engine/sirius/sirius_binary_column.h
+  s_f1dc34816960f8::t_37fcbfbc8ecede 1-145
+src/share/system_variable/ob_sys_var_meta.cpp
+  s_f1dc34816960f8::t_eb82116ebcb87b 116,838,2191-2192,2251-2253,2270,2285,2298
+src/sql/engine/ob_physical_plan.cpp
+  s_f1dc34816960f8::t_ce7585243953c5 124
+src/sql/engine/sirius/sirius_query_transport.cpp
+  s_f1dc34816960f8::t_e7b9eb69e58b39 1-83
+src/query/api/query/engine/ob_operator.h
+  s_f1dc34816960f8::t_1a04e18ac7c10b 173-180
+src/sql/ob_result_set.cpp
+  s_f1dc34816960f8::t_f97f3e6006a6ad 30,98-101,478-481,483-484,720,747
+unittest/sql/sirius/test_native_plan.py
+  s_f1dc34816960f8::t_b0a743453428ba 1-206,208-234
+  s_f1dc34816960f8::t_4a60dd7251092e 207
+src/sql/sql_source_inventory.bzl
+  s_f1dc34816960f8::t_c96b06dea20126 1562-1564
+src/sql/engine/sirius/sirius_plan_export.h
+  s_f1dc34816960f8::t_cc1def3c1179d1 1-13
+src/sql/engine/sirius/sirius_plan_export.cpp
+  s_f1dc34816960f8::t_7511814cece807 1-569
+src/sql/ob_sql_trans_control.cpp
+  s_f1dc34816960f8::t_388164e8e6b75c 21,654-661
+tools/sirius/requirements-adapter.txt
+  s_f1dc34816960f8::t_82cab0abe95e77 1-3
+src/sql/ob_result_set.h
+  s_f1dc34816960f8::t_70bcbb4bf2e1ad 132,163,416
+src/share/system_variable/ob_sys_var_class_type.h
+  s_f1dc34816960f8::t_e5c608e1378482 746
+tools/sirius/README.md
+  s_f1dc34816960f8::t_4a60dd7251092e 1-20
+src/sql/engine/sirius/sirius_query_result.h
+  s_f1dc34816960f8::t_c93ca8a8ba2b89 1-50
+tools/sirius/adapter_protocol.py
+  s_f1dc34816960f8::t_ceaa197735f04c 1-174
+src/sql/session/ob_system_variable_factory.h
+  s_f1dc34816960f8::t_93b2a15545c52b 5204-5212
+tools/sirius/adapter_backend.py
+  s_f1dc34816960f8::t_6d63bb61c15396 1-4,6-15,17-34,36,44-45,47-50,52,73-109,113-131
+  s_f1dc34816960f8::t_4a60dd7251092e 5,16,35,37-43,46,51,53-72,110-112,132-133
+src/sql/session/ob_system_variable_factory.cpp
+  s_f1dc34816960f8::t_be7e124f6a921c 464-468,483,493,560,1283,7754-7762,10660-10663,10679,10681,10684,10687,10696,10705
+src/share/system_variable/ob_sys_var_meta.h
+  s_f1dc34816960f8::t_6a879933f89fcf 32
+src/sql/engine/sirius/sirius_query_transport.h
+  s_f1dc34816960f8::t_ba3ff301440c93 1-70
+src/share/system_variable/ob_system_variable_alias.h
+  s_f1dc34816960f8::t_07ab8be71d3ca4 741
+src/sql/engine/sirius/arrow_scan_reader.h
+  s_f1dc34816960f8::t_b67b0a16162edf 1-255
+src/observer/ob_inner_sql_connection.cpp
+  s_f1dc34816960f8::t_6eb5fcf1a65865 1457-1473
+src/observer/ob_inner_sql_result.cpp
+  s_f1dc34816960f8::t_a78d8ff6ff1361 221-315
+src/observer/ob_inner_sql_result.h
+  s_f1dc34816960f8::t_9ee4c75ed1dcb8 55-60
+src/sql/engine/ob_operator.cpp
+  s_f1dc34816960f8::t_bf7d0ffe2c5adf 1347-1390
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "69ec5580ae5a2ab1abaf68d02e2697ed1e538590",
+  "prompts": {},
+  "sessions": {
+    "s_f1dc34816960f8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a210c3-0e20-75b1-b60a-d77a0a9117d6",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": null
+    }
+  }
+}

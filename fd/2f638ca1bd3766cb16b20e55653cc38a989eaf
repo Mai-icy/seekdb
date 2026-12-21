@@ -1,0 +1,77 @@
+rust/parser/src/lib.rs
+  s_aedb2627f08f0b::t_3776673ba7f097 88
+rust/sql/src/session/ddl/rule.rs
+  s_aedb2627f08f0b::t_2e14414191c4dd 19,29,43-45,53-56,63-65,70
+  s_aedb2627f08f0b::t_523a8ea807a9e8 46-47,49,61-62,67-69
+  s_aedb2627f08f0b::t_f6b53e6c943de7 21,48,52,57
+rust/binding/src/dml_rule.rs
+  s_aedb2627f08f0b::t_f6b53e6c943de7 1-14,19-38,47-72,75-81,86-89,103-105
+  s_aedb2627f08f0b::t_5ac03291e29268 15-18,39-46,82-85,90-102
+  s_aedb2627f08f0b::t_1c5c0e84980471 73-74
+rust/binding/src/insert.rs
+  s_aedb2627f08f0b::t_1c5c0e84980471 539
+rust/sql/src/write.rs
+  s_aedb2627f08f0b::t_fe4865b91454df 151-166
+  s_aedb2627f08f0b::t_5fd0fed53e76b9 111-112
+  s_aedb2627f08f0b::t_2e14414191c4dd 105-110,113-137,180
+rust/binding/src/namespace.rs
+  s_aedb2627f08f0b::t_5301d7f7855949 476,478-479
+  s_aedb2627f08f0b::t_f6b53e6c943de7 477
+rust/sql/src/session/ddl.rs
+  s_aedb2627f08f0b::t_3776673ba7f097 632,638
+rust/parser/src/node.rs
+  s_aedb2627f08f0b::t_3776673ba7f097 535-538,542,546-560,562,564-580,582
+  s_aedb2627f08f0b::t_f6b53e6c943de7 561,563,581
+  s_aedb2627f08f0b::t_be19924c72fd8b 583
+rust/parser/src/query.rs
+  s_aedb2627f08f0b::t_f6b53e6c943de7 298,300
+rust/parser/src/ddl.rs
+  s_aedb2627f08f0b::t_3776673ba7f097 1676,2247
+rust/parser/src/grammar.rs
+  s_aedb2627f08f0b::t_3776673ba7f097 2855
+rust/binding/src/lib.rs
+  s_aedb2627f08f0b::t_f6b53e6c943de7 27-28,126,192
+  s_aedb2627f08f0b::t_5301d7f7855949 125
+rust/sql/src/ddl.rs
+  s_aedb2627f08f0b::t_3776673ba7f097 66,373
+rust/binding/src/write.rs
+  s_aedb2627f08f0b::t_1c5c0e84980471 94,96-98,100-107,129-130,135-138
+  s_aedb2627f08f0b::t_5c3b151e3efabf 17-18,95,99,121,128,131-134
+  s_aedb2627f08f0b::t_f6b53e6c943de7 39,116-120
+rust/binding/src/update.rs
+  s_aedb2627f08f0b::t_f6b53e6c943de7 84
+  s_aedb2627f08f0b::t_5301d7f7855949 85
+rust/binding/src/predicate.rs
+  s_aedb2627f08f0b::t_5301d7f7855949 124-127,129
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "fd2f638ca1bd3766cb16b20e55653cc38a989eaf",
+  "prompts": {},
+  "sessions": {
+    "s_aedb2627f08f0b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29686-658a-7533-aa2b-a0b2d91646fa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_1c5c0e84980471": 27,
+    "t_251f0ce2e1546c": 27,
+    "t_2e14414191c4dd": 27,
+    "t_3776673ba7f097": 27,
+    "t_523a8ea807a9e8": 27,
+    "t_5301d7f7855949": 27,
+    "t_55334f2c070304": 27,
+    "t_5ac03291e29268": 27,
+    "t_5c3b151e3efabf": 27,
+    "t_5fd0fed53e76b9": 27,
+    "t_cd9289ba976d23": 27,
+    "t_f6b53e6c943de7": 27,
+    "t_fe4865b91454df": 27
+  }
+}
