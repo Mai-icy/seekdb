@@ -1,0 +1,37 @@
+rust/optimizer/src/lib.rs
+  s_d42133dcdf709c::t_9fa09055d4a7e3 25,27-33
+rust/optimizer/src/planner/best.rs
+  s_d42133dcdf709c::t_a95378c7d7655d 17
+rust/optimizer/src/planner/join/keys.rs
+  s_d42133dcdf709c::t_95c27b19abebea 18
+rust/optimizer/src/planner/join/method.rs
+  s_d42133dcdf709c::t_129a97bdd47754 16,31
+rust/optimizer/src/planner/join/mod.rs
+  s_d42133dcdf709c::t_9c0a538c267380 16-28,37,43,85,120,142,145,193
+rust/optimizer/src/planner/join/reorder.rs
+  s_d42133dcdf709c::t_0ea6f4a422862b 18-19,24,30-31,44,58,74
+rust/optimizer/src/planner/join/search.rs
+  s_d42133dcdf709c::t_abd1173358cbb3 17-20,32
+rust/optimizer/src/planner/mod.rs
+  s_d42133dcdf709c::t_b59c1985ebdfe9 17,19-21,23
+rust/optimizer/src/planner/scan/mod.rs
+  s_d42133dcdf709c::t_7dbde82dbf22a6 15,17-31,35-48,89
+rust/optimizer/src/planner/source.rs
+  s_d42133dcdf709c::t_67d87fe37003ce 16-17,36,67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "aedfb796e27d82d5ac422dc55cf46e9d04d8230c",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}
