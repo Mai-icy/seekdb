@@ -50,6 +50,23 @@ An unconditional action that references neither image runs once per statement.
 A rule can redirect writes from a view to a table. Its actions cannot write
 to another view.
 
+## Statement representation
+
+The binder produces a [`query::BoundStatement`](../../../rust/query/src/write.rs)
+for a query, insert, update or delete. The binder resolves pending write
+diagnostics before handing the statement to the SQL layer.
+[`Rewriter::rewrite`](../../../rust/rewrite/src/statement.rs) takes one bound
+statement and returns a list of bound statements in execution order. A query
+produces one expanded query. A write can produce no statements, one statement
+or several. The SQL layer sends each result to the appropriate planner.
+
+A stored action uses a catalog OID as its write target. During rewrite the
+target carries resolved table metadata, rules and the information needed to
+report the affected row count. The catalog stores no execution handles.
+The columns of `pg_rewrite` and the encoding of view definitions are unchanged.
+The `ev_action` payload for custom DML rules now encodes a list of bound
+statements. Recreate custom DML rules from earlier development builds.
+
 ## Replacement and dependencies
 
 A plain `CREATE RULE` fails on a duplicate name. `CREATE OR REPLACE RULE`

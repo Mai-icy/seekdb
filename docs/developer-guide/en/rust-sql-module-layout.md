@@ -14,11 +14,11 @@ A module named `foo` starts in `foo.rs`. Its child modules live in `foo/`. Use `
 The following dependencies are direct dependencies within the SQL pipeline. Shared crates such as `row-data`, `sql-types`, and `catalog-metadata` are declared separately in each manifest.
 
 - `parser` owns the AST and the source ranges. It has no dependency on another SQL crate.
-- `bound-statement` owns the typed query and write descriptions. `BoundQuery` and `BoundWrite` contain resolved identifiers and operands. The model uses resolved facts and source ranges for diagnostics.
-- `binding` depends on `parser` and `bound-statement`. It resolves names, types, expressions, and statement-specific syntax.
+- `query` defines `BoundStatement` for resolved SELECT, INSERT, UPDATE and DELETE statements. Its SELECT variant contains a `Query` tree.
+- `binding` depends on `parser` and `query`. It resolves names, types, expressions, and statement-specific syntax.
 - `scalar` owns the scalar program, its evaluator, and `EvalContext`. Codegen builds programs. The executor supplies the statement clock and time zone when it evaluates a program.
 - `physical-plan` depends on `scalar`. It owns physical plan descriptions. A read root connects scans, row operators, blocking operators, and joins through child plans.
-- `rewrite` normalizes predicates in bound query blocks and expands [DML rewrite rules](rust-dml-rules.md) before planning.
+- `rewrite` turns one `BoundStatement` into an ordered list of bound statements. It expands views, normalizes predicates and applies [DML rewrite rules](rust-dml-rules.md) before planning.
 - `logical-plan` defines relational operators over bound expressions and relation IDs.
 - `optimizer` builds the initial logical tree from the rewritten query. Its dependencies are logical types and SQL types.
 - `codegen` lowers that tree to a `PhysicalPlan` containing the operator root and output layout. It selects access paths and join implementations, assigns physical slots and identifies shared expressions within projections.
