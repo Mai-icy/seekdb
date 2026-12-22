@@ -520,6 +520,7 @@ impl<C: Catalog> Context<'_, C> {
                     return Err(Error::InvalidDefinition);
                 }
             }
+            Function::ArrayAssignment { .. } => return Err(Error::InvalidDefinition),
             Function::ArrayElement | Function::ArrayMember => {
                 let [array, _] = operands.as_ref() else { return Err(Error::InvalidDefinition) };
                 let element = array.sql_type().and_then(|t| t.oid().array_element())

@@ -881,6 +881,7 @@ impl<'a, 's, 'p> Definition<'a, 's, 'p> {
                     let quantifier = if *all { "ALL" } else { "ANY" };
                     format!("({} {op} {quantifier} ({}))", self.expr(value)?, self.expr(array)?)
                 }
+                Function::ArrayAssignment { .. } => return Err(Error::InvalidCatalog),
                 Function::ArrayElement | Function::ArrayMember => {
                     let [array, key] = operands.as_ref() else { return Err(Error::InvalidCatalog) };
                     let array = self.expr(array)?;

@@ -935,3 +935,18 @@ fn rule_identity_overrides_preserve_or_generate_the_key() {
     run(&mut s, "INSERT INTO src VALUES (20)");
     ids(&mut s, "dst", &[1, 20]);
 }
+
+#[test]
+fn new_array_image_applies_subscripts_to_old_in_assignment_order() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut s = session(dir.path(), false);
+    run(&mut s, "CREATE TABLE src(id int PRIMARY KEY, a int[])");
+    run(&mut s, "CREATE TABLE history(id int PRIMARY KEY, a int[])");
+    run(&mut s, "INSERT INTO src VALUES (1, ARRAY[2,3])");
+    run(&mut s, "CREATE RULE audit AS ON UPDATE TO src WHERE NEW.a[2] > OLD.a[2] DO ALSO INSERT INTO history VALUES (NEW.*)");
+    run(&mut s, "UPDATE src SET a[1]=9, a[2]=a[1]+4, a[4]=7 WHERE id=1");
+    let rows = query(&mut s, "SELECT a FROM history").unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows, query(&mut s, "SELECT a FROM src").unwrap());
+    assert_eq!(query(&mut s, "SELECT a[2] FROM history").unwrap(), vec![vec![ScalarValue::integer(6)]]);
+}

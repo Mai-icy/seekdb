@@ -555,6 +555,7 @@ pub enum PhysicalExprKind<T = Arc<PhysicalExpr>> {
         inputs: Vec<T>,
         types: Vec<SqlType>,
     },
+    ArrayAssignment { inputs: Vec<T>, ty: Oid, max_bytes: usize },
     ArrayAccess { array: T, key: T, ty: Oid, membership: bool },
     Constant(ScalarValue),
     Call {
@@ -686,6 +687,11 @@ impl<T> PhysicalExprKind<T> {
             Self::Record { inputs, types } => PhysicalExprKind::Record {
                 inputs: inputs.into_iter().map(&mut map).collect::<Result<_, _>>()?,
                 types,
+            },
+            Self::ArrayAssignment { inputs, ty, max_bytes } => PhysicalExprKind::ArrayAssignment {
+                inputs: inputs.into_iter().map(&mut map).collect::<Result<_, _>>()?,
+                ty,
+                max_bytes,
             },
             Self::ArrayAccess { array, key, ty, membership } => PhysicalExprKind::ArrayAccess {
                 array: map(array)?, key: map(key)?, ty, membership,
@@ -840,6 +846,7 @@ impl<T> PhysicalExprKind<T> {
                 members.iter().for_each(&mut visit);
             }
             Self::MinMax { inputs, .. }
+            | Self::ArrayAssignment { inputs, .. }
             | Self::Array { inputs, .. }
             | Self::Record { inputs, .. }
             | Self::FirstNonNull { inputs, .. }
@@ -1250,6 +1257,12 @@ impl PhysicalExpr {
                     return Ok(ScalarValue::NULL);
                 }
                 Ok(context.functions.services.call(*function, &values)?)
+            }
+            PhysicalExprKind::ArrayAssignment { inputs, ty, max_bytes } => {
+                let (base, edits) = inputs.split_first().ok_or(Error::InvalidProgram)?;
+                if edits.is_empty() || edits.len() % 2 != 0 { return Err(Error::InvalidProgram) }
+                let changes = edits.chunks_exact(2).map(|pair| Ok((child(&pair[0])?, child(&pair[1])?)));
+                postgres::assign_array(&child(base)?, *ty, *max_bytes, changes)
             }
             PhysicalExprKind::ArrayAccess { array, key, ty, membership } => {
                 postgres::array_access(*ty, &child(array)?, &child(key)?, *membership)

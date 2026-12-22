@@ -415,6 +415,21 @@ impl<'a> Lowering<'a> {
                 }
             }
             Expr::Call {
+                function: query::Function::ArrayAssignment { max_bytes }, operands, return_type, ..
+            } => {
+                let ty = return_type.oid();
+                let element = ty.array_element().ok_or(LoweringError::Unsupported)?;
+                let (base, edits) = operands.split_first().ok_or(LoweringError::Unsupported)?;
+                if edits.is_empty() || edits.len() % 2 != 0 { return Err(LoweringError::Unsupported) }
+                let mut inputs = Vec::with_capacity(operands.len());
+                inputs.push(self.expression(base)?);
+                for pair in edits.chunks_exact(2) {
+                    inputs.push(self.assignment(&pair[0], Oid::INT4.sql_type())?);
+                    inputs.push(self.assignment(&pair[1], element.sql_type())?);
+                }
+                PhysicalExprKind::ArrayAssignment { inputs, ty, max_bytes: *max_bytes }
+            }
+            Expr::Call {
                 function: function @ (query::Function::ArrayElement | query::Function::ArrayMember),
                 operands,
                 ..

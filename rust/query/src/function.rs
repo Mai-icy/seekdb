@@ -29,6 +29,9 @@ pub enum Function {
     /// Store the supplied arity even though execution sees all arguments.
     Sql { oid: Oid, supplied: usize },
     Field(usize),
+    /// Internal expression for the NEW image after subscript assignments.
+    #[serde(skip)]
+    ArrayAssignment { max_bytes: usize },
     ArrayElement,
     ArrayMember,
     Record,

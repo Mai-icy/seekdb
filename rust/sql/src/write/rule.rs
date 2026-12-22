@@ -123,7 +123,20 @@ fn image<T>(table: &WriteTable<T>, row: &[Assignment], insert: bool, mut var: Va
     };
     let mut expr = match value {
         Some(AssignmentValue::Scalar(e)) => e.clone(),
-        Some(AssignmentValue::ArrayElements(_)) => return Err(sql_error::unsupported()),
+        Some(AssignmentValue::ArrayElements(edits)) => {
+            // As in execute_write, evaluate every subscript and value on OLD.
+            // A subscripted INSERT starts with a null array.
+            let return_type = var.column_type.sql_type.clone();
+            let base = if insert { Expr::Null } else { Expr::Column(ColumnRef::Column(var)) };
+            let operands = std::iter::once(base).chain(edits.as_flattened().iter().cloned()).collect();
+            Expr::Call {
+                function: query::Function::ArrayAssignment { max_bytes: engine::MAX_ROW_BYTES },
+                sql: None,
+                operands,
+                return_type,
+                nullable: true,
+            }
+        }
         None if !insert => Expr::Column(ColumnRef::Column(var)),
         _ => {
             let col = table
