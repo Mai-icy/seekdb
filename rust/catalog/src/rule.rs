@@ -32,7 +32,12 @@ pub struct WriteRule {
     pub actions: Vec<RuleAction>,
 }
 
-pub struct RuleAction {
+pub enum RuleAction {
+    Query { owner: Oid, tree: Box<query::Query<'static>> },
+    Write(WriteAction),
+}
+
+pub struct WriteAction {
     pub owner: Oid,
     pub target: Oid,
     pub only: bool,
@@ -74,12 +79,15 @@ impl Reader<'_> {
             .actions
             .into_iter()
             .map(|action| {
-                let (options, statement) = action.into_write().map_err(|_| Error::InvalidCatalog)?;
+                let (options, statement) = match action.into_write() {
+                    Ok(parts) => parts,
+                    Err(tree) => return Ok(RuleAction::Query { owner: owner.relowner, tree }),
+                };
                 let target = self.require::<Class>(options.oid)?;
                 if !matches!(target.relkind.as_str(), "r" | "p" | "v") {
                     return Err(Error::InvalidCatalog);
                 }
-                Ok(RuleAction {
+                Ok(RuleAction::Write(WriteAction {
                     owner: owner.relowner,
                     target: target.oid,
                     only: options.only,
@@ -87,7 +95,7 @@ impl Reader<'_> {
                     schema: self.require::<Namespace>(target.relnamespace)?.nspname,
                     name: target.relname,
                     statement,
-                })
+                }))
             })
             .collect::<Result<_>>()?;
         Ok(WriteRule {

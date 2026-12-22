@@ -34,8 +34,13 @@ struct Command {
     uses_input: bool,
 }
 
+enum Product {
+    Write(Command),
+    Read(crate::write::ReadAction),
+}
+
 pub(super) struct WritePlan {
-    commands: Vec<Command>,
+    commands: Vec<Product>,
     source: Option<super::ReadPlan>,
     kind: crate::WriteKind,
     input_types: Vec<Option<sql_types::SqlType>>,
@@ -96,14 +101,24 @@ impl WritePlan {
         let (statement, input_types) = crate::write::analyze_write(access.resolver()?, write, types, |name, kind| {
             access.write_target(name, kind, recurse.then_some(&mut family))
         })?;
+        // Expansion can insert an original write ahead of its actions but
+        // preserves the relative order of all auxiliary reads.
+        let mut reads = std::collections::VecDeque::new();
         let products = crate::REWRITER.rewrite(
             statement,
-            |_| Err(sql_error::unsupported()),
-            |parent, write, condition, action| crate::write::fire_rule(access, parent, write, condition, action),
+            |_| Ok(()),
+            |parent, write, condition, action| crate::write::fire_rule(access, parent, write, condition, action, &mut reads),
         )?;
         let mut commands = Vec::with_capacity(products.len());
         for product in products {
-            let (product, bound) = product.into_write().map_err(|_| sql_error::unsupported())?;
+            let (product, bound) = match product.into_write() {
+                Ok(parts) => parts,
+                Err(tree) => {
+                    let read = reads.pop_front().ok_or(catalog::Error::InvalidCatalog)?;
+                    commands.push(Product::Read(read.plan(access, tree)?));
+                    continue;
+                }
+            };
             let uses_input = product.data.uses_input;
             let root = crate::write::plan_write(access.resolver()?, *product.data, bound, product.exclusions)?;
             // Bind against each physical layout before writing anything. Child
@@ -126,7 +141,7 @@ impl WritePlan {
                     children.push(plan);
                 }
             }
-            commands.push(Command { target: root, children, uses_input, can_set_tag: product.can_set_tag });
+            commands.push(Product::Write(Command { target: root, children, uses_input, can_set_tag: product.can_set_tag }));
         }
         Ok(Self { commands, source: None, kind: target.kind, input_types })
     }
@@ -135,7 +150,10 @@ impl WritePlan {
         match &self.source {
             Some(source) => source.parameter_types(count),
             None if !self.input_types.is_empty() => self.input_types.clone(),
-            None => self.commands.first().map_or_else(|| vec![None; count], |c| c.target.parameter_types(count)),
+            None => self.commands.iter().find_map(|command| match command {
+                Product::Write(command) => Some(command.target.parameter_types(count)),
+                Product::Read(_) => None,
+            }).unwrap_or_else(|| vec![None; count]),
         }
     }
 }
@@ -284,7 +302,28 @@ impl Session {
         };
         let catalog = self.instance.catalog()?;
         let mut changed = 0;
-        for command in &plan.commands {
+        for product in &plan.commands {
+            let command = match product {
+                Product::Write(command) => command,
+                Product::Read(read) => {
+                    functions.evaluate(|eval| {
+                        if read.uses_input {
+                            if let Some(source) = &plan.source {
+                                return source.execute(&parameters, access, control, eval, |mut batches| {
+                                    while let Some(batch) = batches.next_batch(std::num::NonZeroUsize::new(64).unwrap())? {
+                                        for row in batch {
+                                            read.run(access, writer, &row, eval, control)?;
+                                        }
+                                    }
+                                    Ok(())
+                                });
+                            }
+                        }
+                        read.run(access, writer, if read.uses_input { &parameters } else { &[] }, eval, control)
+                    })?;
+                    continue;
+                }
+            };
             let table = access.resolve(&command.target.table)?;
             writer.details = command.target.details.clone();
             writer.transitions.clear();

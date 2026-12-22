@@ -96,9 +96,14 @@ pub(crate) fn map_view_rule(rule: &mut catalog::WriteRule, views: &[WriteView]) 
         map(expr, 0);
     }
     for action in &mut rule.actions {
-        expressions(&mut action.statement, |expr| map(expr, 0));
-        if let BoundStatement::Insert { source: Some(query), .. } = &mut action.statement {
-            query::codec::rule::source_expressions(query, 1, &mut map);
+        match action {
+            catalog::RuleAction::Query { tree, .. } => query::codec::rule::source_expressions(tree, 1, &mut map),
+            catalog::RuleAction::Write(action) => {
+                expressions(&mut action.statement, |expr| map(expr, 0));
+                if let BoundStatement::Insert { source: Some(query), .. } = &mut action.statement {
+                    query::codec::rule::source_expressions(query, 1, &mut map);
+                }
+            }
         }
     }
     failure.map_or(Ok(()), Err)
@@ -219,41 +224,54 @@ pub(crate) fn fire_rule(
     write: &BoundStatement,
     condition: Option<&Expr>,
     rule: catalog::RuleAction,
+    reads: &mut std::collections::VecDeque<ReadAction>,
 ) -> error::Result<Statement<BindingId>> {
-    let table = access.rule_target(&rule)?;
-    let mut action = rule.statement;
     let resolver = access.resolver()?;
     let mut references: Vec<Var> = Vec::new();
-    let mut calls = std::collections::BTreeSet::new();
-    let source = match &mut action {
-        BoundStatement::Insert { source, .. } => source.take(),
-        _ => None,
-    };
     let mut capture = |var: Var| {
-            if var.relation == TARGET {
-                return None;
-            }
-            let index = references.iter().position(|v| v == &var).unwrap_or_else(|| {
-                references.push(var.clone());
-                references.len() - 1
-            });
-            Some(Expr::Parameter(BoundParameter::Value {
-                index: parent.parameters + index,
-                parameter_type: var.column_type.sql_type,
-            }))
+        if var.relation == TARGET {
+            return None;
+        }
+        let index = references.iter().position(|v| v == &var).unwrap_or_else(|| {
+            references.push(var.clone());
+            references.len() - 1
+        });
+        Some(Expr::Parameter(BoundParameter::Value {
+            index: parent.parameters + index,
+            parameter_type: var.column_type.sql_type,
+        }))
     };
-    expressions(&mut action, |expr| {
-        calls.extend(expr.called_functions());
-        expr.substitute_columns(&mut |var, _| capture(var));
-    });
-    let query = source.map(|mut source| {
-        query::codec::rule::source_expressions(&mut source, 1, &mut |expr, depth| {
+    let mut correlate = |query: &mut query::Query<'_>| {
+        query::codec::rule::source_expressions(query, 1, &mut |expr, depth| {
             expr.substitute_columns(&mut |var, levels| {
                 if levels == depth { capture(var) } else { None }
             });
         });
+    };
+    let rule = match rule {
+        catalog::RuleAction::Query { owner, mut tree } => {
+            correlate(&mut tree);
+            let (inputs, uses_input) = event_inputs(access, parent, write, condition, &references)?;
+            reads.push_back(ReadAction { owner, inputs, uses_input });
+            return Ok(BoundStatement::Query(tree));
+        }
+        catalog::RuleAction::Write(rule) => rule,
+    };
+    let table = access.rule_target(&rule)?;
+    let mut action = rule.statement;
+    let source = match &mut action {
+        BoundStatement::Insert { source, .. } => source.take(),
+        _ => None,
+    };
+    let query = source.map(|mut source| {
+        correlate(&mut source);
         crate::select::plan_rule_source(access, source, rule.owner)
     }).transpose()?;
+    let mut calls = std::collections::BTreeSet::new();
+    expressions(&mut action, |expr| {
+        calls.extend(expr.called_functions());
+        expr.substitute_columns(&mut |var, _| capture(var));
+    });
     for oid in calls {
         resolver.require_execute(oid)?;
     }
@@ -273,17 +291,25 @@ pub(crate) fn fire_rule(
     let checks = super::prepare_target(resolver, &table, &mut action, overriding)?;
     let mut next = super::statement(table, checks, action, width);
     let target = &mut next.target_mut().ok_or(catalog::Error::InvalidCatalog)?.data;
-    // An independent action is a statement in its own right. It must run
-    // once even if an INSERT SELECT supplies many rows or no rows at all.
-    if !dependent {
-        target.uses_input = false;
-        if let Some(plan) = query {
-            target.inputs.push(Arc::new(Input::Query(Box::new(plan))));
-        }
-        return Ok(next);
+    (target.inputs, target.uses_input) = event_inputs(access, parent, write, condition, &references)?;
+    if let Some(plan) = query {
+        target.inputs.push(Arc::new(Input::Query(Box::new(plan))));
     }
-    target.uses_input = parent.uses_input;
-    target.inputs.clone_from(&parent.inputs);
+    Ok(next)
+}
+
+fn event_inputs(
+    access: &Access<'_>,
+    parent: &WriteTarget<BindingId>,
+    write: &BoundStatement,
+    condition: Option<&Expr>,
+    references: &[Var],
+) -> error::Result<(Vec<Arc<Input>>, bool)> {
+    // An independent action runs once even when the input is empty.
+    if references.is_empty() && condition.is_none() {
+        return Ok((Vec::new(), false));
+    }
+    let resolver = access.resolver()?;
     let source = &parent.table;
     let columns: Vec<_> = source.columns.iter().map(|c| c.id).collect();
     let project = |row: &[Assignment], insert| -> error::Result<Projection> {
@@ -296,7 +322,7 @@ pub(crate) fn fire_rule(
             })
             .transpose()?;
         let mut values = Vec::with_capacity(references.len());
-        for var in &references {
+        for var in references {
             let expr = image(source, row, insert, var.clone())?;
             authorize(resolver, &expr)?;
             values.push(codegen::row_assignment(
@@ -331,11 +357,30 @@ pub(crate) fn fire_rule(
             }
         }
     };
-    target.inputs.push(Arc::new(input));
-    if let Some(plan) = query {
-        target.inputs.push(Arc::new(Input::Query(Box::new(plan))));
+    let mut inputs = parent.inputs.clone();
+    inputs.push(Arc::new(input));
+    Ok((inputs, parent.uses_input))
+}
+
+pub(crate) struct ReadAction {
+    owner: catalog::Oid,
+    inputs: Vec<Arc<Input>>,
+    pub(crate) uses_input: bool,
+}
+
+impl ReadAction {
+    pub(crate) fn plan(mut self, access: &Access<'_>, query: Box<query::Query<'static>>) -> error::Result<Self> {
+        let plan = crate::select::plan_rule_source(access, query, self.owner)?;
+        self.inputs.push(Arc::new(Input::Query(Box::new(plan))));
+        Ok(self)
     }
-    Ok(next)
+
+    pub(crate) fn run(&self, access: &Access<'_>, writer: &mut Writer<'_>, values: &[ScalarValue],
+        eval: EvalContext<'_>, control: ExecContext<'_>) -> error::Result<()> {
+        // A rule's auxiliary query has no client result or command tag.
+        execute(&self.inputs, Some(access), values, writer, eval, control, &|_, _| Ok((0, 0)))?;
+        Ok(())
+    }
 }
 
 pub(super) fn execute(

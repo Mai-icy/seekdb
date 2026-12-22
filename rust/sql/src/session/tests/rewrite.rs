@@ -766,3 +766,17 @@ fn query_action_uses_both_images_after_view_mapping() {
     affected(&mut s, "UPDATE input_view SET n = n + 2", "UPDATE", 2);
     ids(&mut s, "changes", &[12]);
 }
+
+#[test]
+fn auxiliary_reads_run_in_order_and_failure_rolls_back_the_event() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut s = session(dir.path(), false);
+    run(&mut s, "CREATE TABLE src(id INT PRIMARY KEY)");
+    run(&mut s, "CREATE TABLE dst(id INT PRIMARY KEY)");
+    run(&mut s, "CREATE RULE r AS ON INSERT TO src DO ALSO (INSERT INTO dst VALUES (NEW.id); SELECT 12 / NEW.id; VALUES (1), (2))");
+    affected(&mut s, "INSERT INTO src VALUES (1),(2)", "INSERT", 2);
+    assert!(query(&mut s, "INSERT INTO src VALUES (3),(0)").is_err());
+    ids(&mut s, "src", &[1,2]);
+    ids(&mut s, "dst", &[1,2]);
+    run(&mut s, "SELECT pg_get_ruledef(oid, true) FROM pg_rewrite WHERE rulename='r'");
+}

@@ -85,12 +85,21 @@ impl Session {
             .transpose()?;
         let images = DmlRuleScope::new(&source, event, context)?.query_images();
         let queries = syntax.actions.iter().map(|node| {
-            node.insert_select().filter(|_| node.insert_projection_row().is_none())
-                .map(|select| images.expand_query(select))
+            if node.as_query().is_some() {
+                Some(images.expand_query(node))
+            } else {
+                node.insert_select().filter(|_| node.insert_projection_row().is_none())
+                    .map(|select| images.expand_query(select))
+            }
         }).collect::<Vec<_>>();
         let mut actions = Vec::new();
         let mut targets = Vec::new();
         for (node, select) in syntax.actions.iter().zip(&queries) {
+            if node.as_query().is_some() {
+                let tree = bind_source(resolver, select.as_ref().ok_or_else(sql_error::unsupported)?, sql, images.context(context))?;
+                actions.push(query::BoundStatement::Query(tree));
+                continue;
+            }
             let target = binding::write_target(node).ok_or_else(sql_error::unsupported)?;
             let name = crate::rows::table_name((&target.source).into())?;
             let relation = resolver.relation(name)?.ok_or(catalog::Error::TableNotFound)?;

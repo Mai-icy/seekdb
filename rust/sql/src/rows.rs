@@ -314,7 +314,7 @@ impl Access<'_> {
         self.open_write(source, Some(kind), descendants, None)
     }
 
-    pub(crate) fn rule_target(&self, rule: &catalog::RuleAction) -> error::Result<WriteTable<BindingId>> {
+    pub(crate) fn rule_target(&self, rule: &catalog::WriteAction) -> error::Result<WriteTable<BindingId>> {
         let source = TableReference { schema: Some(rule.schema.as_bytes()), name: rule.name.as_bytes() };
         let kind = rule.statement.write_kind().ok_or(catalog::Error::InvalidCatalog)?;
         self.open_write(source, Some(&kind), None, Some(rule))
@@ -325,7 +325,7 @@ impl Access<'_> {
         source: TableReference<'_>,
         kind: Option<&crate::WriteKind>,
         descendants: Option<&mut Vec<Relation>>,
-        action: Option<&catalog::RuleAction>,
+        action: Option<&catalog::WriteAction>,
     ) -> error::Result<WriteTable<BindingId>> {
         let name = table_name(source)?;
         let mode = engine::ObjectLockMode::RowExclusive;

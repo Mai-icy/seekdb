@@ -118,8 +118,15 @@ impl Definition<'_> {
             cx.expr(expr)?;
         }
         for action in &mut self.actions {
-            let target = action.target().ok_or(Error::InvalidDefinition)?.oid;
             cx.levels[0].targets = 0;
+            cx.levels[0].slots[TARGET.0] = Slot::Output(0);
+            if let BoundStatement::Query(query) = action {
+                cx.row_expression = false;
+                cx.query(query)?;
+                cx.row_expression = true;
+                continue;
+            }
+            let target = action.target().ok_or(Error::InvalidDefinition)?.oid;
             if let BoundStatement::Insert { source: Some(query), rows, .. } = action {
                 if rows.len() != 1 || query.projection.len() != rows[0].len() {
                     return Err(Error::InvalidDefinition);

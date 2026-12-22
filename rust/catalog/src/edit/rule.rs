@@ -59,7 +59,8 @@ impl CatalogEdit<'_> {
         if owner.oid < Oid(crate::FIRST) {
             return Err(Error::UnsupportedView);
         }
-        if owner.oid != expected || targets.len() != body.actions.len() {
+        let writes = body.actions.iter().filter_map(|action| action.target()).collect::<Vec<_>>();
+        if owner.oid != expected || targets.len() != writes.len() {
             return Err(Error::InvalidCatalog);
         }
         if name == crate::view::RETURN {
@@ -69,9 +70,9 @@ impl CatalogEdit<'_> {
         if previous.is_some() && !replace {
             return Err(Error::RuleExists(name.into(), relation.table.into()));
         }
-        for (name, action) in targets.into_iter().zip(&body.actions) {
+        for (name, action) in targets.into_iter().zip(writes) {
             let target = self.lock_definition(name, &["r", "p", "v"], ObjectLockMode::RowExclusive)?;
-            if action.target().map(|t| t.oid) != Some(target.oid)
+            if action.oid != target.oid
                 || target.oid < Oid(crate::FIRST)
                 || (owner.relpersistence != "t" && target.relpersistence == "t")
             {

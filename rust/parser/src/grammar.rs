@@ -2852,7 +2852,7 @@ peg::parser! {
                     _ => Err("schema element"),
                 }
             }
-        rule rule_action() -> Node = insert() / update() / delete()
+        rule rule_action() -> Node = insert() / update() / delete() / select(0)
         rule rule_actions() -> Vec<Node>
             = kw("nothing") { Vec::new() }
             / "(" _ actions:(rule_action() ++ (";" _)) (";" _)? ")" _ { actions }

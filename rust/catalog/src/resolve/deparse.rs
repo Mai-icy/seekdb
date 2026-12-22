@@ -444,6 +444,10 @@ impl<'a, 's, 'p> Definition<'a, 's, 'p> {
 
     fn rule_action(&mut self, action: &'a crate::RuleAction, update_event: bool) -> Result<String> {
         use query::BoundStatement;
+        let action = match action {
+            crate::RuleAction::Query { tree, .. } => return self.select(tree, None),
+            crate::RuleAction::Write(write) => write,
+        };
         let relation = self.resolver.relation_label(action.target)?.ok_or(Error::InvalidCatalog)?;
         let fields = self.rule_fields.as_mut().ok_or(Error::InvalidCatalog)?;
         fields.retain(|(slot, _), _| *slot != TARGET.0);
