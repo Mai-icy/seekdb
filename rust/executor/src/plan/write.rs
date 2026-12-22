@@ -38,6 +38,7 @@ pub struct WriteRows {
 
 pub enum WriteOperation {
     Insert {
+        skip_primary_conflict: bool,
         rows: Vec<Vec<Assignment>>,
         /// Per-row INSTEAD conditions. NULL, like false, keeps the input.
         exclude: Vec<Vec<Arc<PhysicalExpr>>>,

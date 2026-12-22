@@ -1698,12 +1698,15 @@ peg::parser! {
                 / select(0))
             alias:(enabled(matches!(values.kind,Kind::ValueList|Kind::AssignList)) kw("as") name:ident()
                 columns:("(" _ names:(ident() ++ ("," _)) ")" _ { names })? { (name,columns.unwrap_or_default()) })?
+            conflict:(enabled(mode.postgres && !replace) kw("on") kw("conflict") "(" _ key:ident() ")" _
+                kw("do") kw("nothing") { Node::new(Kind::PgConflictKey, vec![]).text(key.text) })?
             duplicate:(enabled(!replace) kw("on") kw("duplicate") kw("key") kw("update") values:assignments() { values })? {?
                 let mut children=vec![Node::relation(table)?];children.extend(partition);
                 let table=Node::new(Kind::Table,children);
                 Node::insert(replace, ignore.is_some(), table, columns.unwrap_or_default(), values, alias, duplicate.unwrap_or_default(), hints.unwrap_or_default())
                     .map(|node| {
-                        let node = node.value(overriding.unwrap_or_default());
+                        let mut node = node.value(overriding.unwrap_or_default());
+                        node.children.extend(conflict);
                         if let Some(alias) = target_alias { node.text(alias.text) } else { node }
                     })
             }

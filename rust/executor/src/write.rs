@@ -40,7 +40,7 @@ pub trait StatementWriter {
         consume: impl FnMut(Self::Row<'_>) -> Result<(), Self::Error>,
     ) -> Result<(), Self::Error>;
 
-    fn insert(&mut self, storage: &Self::Storage, row: &[ScalarValue]) -> Result<(), Self::Error>;
+    fn insert(&mut self, storage: &Self::Storage, row: &[ScalarValue], skip_primary_conflict: bool) -> Result<bool, Self::Error>;
     fn delete(&mut self, storage: &Self::Storage, row: &[ScalarValue]) -> Result<bool, Self::Error>;
     fn update(
         &mut self,
@@ -91,7 +91,7 @@ pub fn execute_write<W: StatementWriter>(
     let execution = control.execution();
     let eval = eval.with_control(&execution);
     match operation {
-        WriteOperation::Insert { rows, exclude } => {
+        WriteOperation::Insert { rows, exclude, skip_primary_conflict } => {
             let mut count = 0;
             let layout = W::layout(storage);
             'input: for (index, assignments) in rows.iter().enumerate() {
@@ -103,7 +103,6 @@ pub fn execute_write<W: StatementWriter>(
                         }
                     }
                 }
-                count += 1;
                 let mut row = Row::nulls(layout);
                 for assignment in assignments {
                     let assignment_site = Some(AssignmentSite { column: W::column_id(storage, assignment.slot.0), row: index as u64 + 1 });
@@ -112,7 +111,7 @@ pub fn execute_write<W: StatementWriter>(
                     )?;
                     row.set_with_layout(layout, assignment.slot.0, value).map_err(Error::from)?;
                 }
-                writer.insert(storage, row.values())?;
+                count += u64::from(writer.insert(storage, row.values(), *skip_primary_conflict)?);
             }
             Ok((count, count))
         }

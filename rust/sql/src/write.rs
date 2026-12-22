@@ -163,6 +163,27 @@ pub(crate) fn write_snapshot<'a>(
     }, parameters, resolver)
 }
 
+pub(crate) fn bind_conflict(
+    resolver: catalog::Resolver<'_, '_>,
+    node: &parser::Node,
+    table: &Table,
+    target: &binding::WriteTarget<'_>,
+    bound: &mut query::BoundStatement<'_>,
+) -> error::Result<()> {
+    let Some(name) = node.conflict_key() else { return Ok(()) };
+    let query::BoundStatement::Insert { conflict_key, .. } = bound else { return Err(sql_error::unsupported()) };
+    let relation = resolver.relation(crate::rows::table_name((&target.source).into())?)?
+        .ok_or(catalog::Error::TableNotFound)?;
+    if relation.is_view() { return Err(sql_error::unsupported()) }
+    let storage = relation.open()?;
+    let key = storage.codec().columns()[storage.codec().primary_slot()].id;
+    if !table.columns.iter().any(|c| c.id == key && c.name == name && c.visibility == catalog_types::ColumnVisibility::Visible) {
+        return Err(sql_error::unsupported());
+    }
+    *conflict_key = Some(query::CatalogColumnId(key));
+    Ok(())
+}
+
 pub(crate) fn validate_assignments(table: &Table, bound: &query::BoundStatement) -> error::Result<()> {
     // Binding preserves assignment order. PostgreSQL rejects a second
     // assignment to the same column once the full statement is resolved.
@@ -207,6 +228,7 @@ pub(crate) fn analyze_write<T>(
         };
         (bound, types)
     };
+    bind_conflict(resolver, node, input, &target, &mut bound)?;
     if let Some(access) = &table.access {
         check_write_columns(access, &bound)?;
     }
@@ -221,6 +243,11 @@ fn prepare_target<T>(
     overriding: Option<parser::IdentityOverride>,
 ) -> error::Result<Vec<ViewCheck>> {
     let mut checks = view::ViewChecks::default();
+    if matches!(&*bound, query::BoundStatement::Insert { conflict_key: Some(_), .. })
+        && (!table.views.is_empty() || !table.rules.is_empty())
+    {
+        return Err(sql_error::unsupported());
+    }
     let mut layers = table.views.iter().rev().peekable();
     while let Some(view) = layers.next() {
         let destination = layers.peek().map_or(&table.catalog, |v| &v.metadata);
@@ -296,7 +323,8 @@ fn check_write_columns(access: &catalog::ColumnAccess, write: &query::BoundState
     let mut reads = std::collections::BTreeSet::new();
     let filter = match write {
         query::BoundStatement::Query(_) | query::BoundStatement::Notify(_) => return Err(sql_error::unsupported()),
-        query::BoundStatement::Insert { rows, .. } => {
+        query::BoundStatement::Insert { rows, conflict_key, .. } => {
+            if let Some(key) = conflict_key { access.require(key.0, Privileges::SELECT)? }
             for assignment in rows.iter().flatten() {
                 access.require(assignment.column.0, Privileges::INSERT)?;
             }

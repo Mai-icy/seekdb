@@ -55,7 +55,11 @@ pub fn generate_write(
     let mut lowering = Lowering::new(&ids);
     let operation = match write {
         BoundStatement::Query(_) | BoundStatement::Notify(_) => return Err(LoweringError::Unsupported),
-        BoundStatement::Insert { rows, .. } => {
+        BoundStatement::Insert { rows, conflict_key, .. } => {
+            // Recheck the arbiter after DDL. Never apply the rule to a different key.
+            if conflict_key.is_some_and(|key| !columns.iter().any(|c| c.primary && c.id == key.0)) {
+                return Err(LoweringError::Unsupported);
+            }
             let mut compiled = Vec::with_capacity(rows.len());
             for row in rows {
                 let mut row = row
@@ -71,7 +75,7 @@ pub fn generate_write(
                 }
                 compiled.push(row);
             }
-            WriteOperation::Insert { rows: compiled, exclude: Vec::new() }
+            WriteOperation::Insert { rows: compiled, exclude: Vec::new(), skip_primary_conflict: conflict_key.is_some() }
         }
         BoundStatement::Update {
             filter,

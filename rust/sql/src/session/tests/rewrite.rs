@@ -1004,3 +1004,26 @@ fn pg_rules_lists_disabled_rules_with_current_names_and_excludes_view_selects() 
     run(&mut s, "DROP RULE muted ON events");
     assert!(query(&mut s, "SELECT rulename FROM pg_rules WHERE tablename='events'").unwrap().is_empty());
 }
+
+#[test]
+fn do_nothing_ignores_only_the_named_primary_key_and_skips_returning() {
+    let dir = tempfile::tempdir().unwrap();
+    {
+        let mut s = session(dir.path(), false);
+        run(&mut s, "CREATE TABLE src(id int PRIMARY KEY, n int)");
+        run(&mut s, "CREATE TABLE dst(id int PRIMARY KEY, n int UNIQUE)");
+        run(&mut s, "INSERT INTO dst VALUES (1,10)");
+        run(&mut s, "CREATE RULE r AS ON INSERT TO src DO INSTEAD INSERT INTO dst VALUES (NEW.*) ON CONFLICT (id) DO NOTHING RETURNING *");
+        run(&mut s, "ALTER TABLE dst RENAME COLUMN id TO k");
+    }
+    let mut s = session(dir.path(), true);
+    let rows = query(&mut s, "INSERT INTO src VALUES (1,11), (2,20), (2,21) RETURNING id,n").unwrap();
+    assert_eq!(rows, vec![vec![ScalarValue::integer(2), ScalarValue::integer(20)]]);
+    affected(&mut s, "INSERT INTO src VALUES (1,30)", "INSERT", 0);
+    assert!(query(&mut s, "INSERT INTO src VALUES (3,30), (4,10)").is_err());
+    assert!(query(&mut s, "INSERT INTO dst VALUES (5,10) ON CONFLICT (n) DO NOTHING").is_err());
+    let rows = query(&mut s, "SELECT definition FROM pg_rules WHERE rulename='r'").unwrap();
+    assert!(std::str::from_utf8(rows[0][0].as_bytes().unwrap().unwrap()).unwrap().contains("ON CONFLICT (k) DO NOTHING"));
+    assert_eq!(query(&mut s, "SELECT n FROM dst ORDER BY k").unwrap(),
+        vec![vec![ScalarValue::integer(10)], vec![ScalarValue::integer(20)]]);
+}

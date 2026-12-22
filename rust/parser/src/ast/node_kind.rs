@@ -356,6 +356,7 @@ pub enum NodeKind {
     PgListen,
     PgUnlisten,
     PgNotify,
+    PgConflictKey,
     PgJoinedWrite,
     PgReturning,
     PgRule,

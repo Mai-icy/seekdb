@@ -1,0 +1,27 @@
+--disable_query_log
+CREATE TABLE src(id int PRIMARY KEY, n int);
+CREATE TABLE dst(id int PRIMARY KEY, n int UNIQUE);
+CREATE VIEW v AS SELECT id, n FROM src;
+CREATE RULE route AS ON INSERT TO src DO INSTEAD
+ INSERT INTO dst VALUES (NEW.*) ON CONFLICT (id) DO NOTHING RETURNING *;
+CREATE TABLE changes(k int, n int);
+INSERT INTO changes VALUES (1,10),(1,10);
+CREATE RULE bump AS ON UPDATE TO src DO INSTEAD
+ UPDATE dst d SET n = d.n + c.n + NEW.n FROM changes c
+ WHERE d.id = NEW.id AND c.k = d.id RETURNING d.id, d.n;
+CREATE RULE clean AS ON DELETE TO src DO INSTEAD
+ DELETE FROM dst d USING changes c WHERE d.id = c.k AND d.id = OLD.id;
+--kill
+--start
+SELECT tablename, rulename FROM pg_catalog.pg_rules WHERE tablename IN ('src','v') ORDER BY rulename;
+INSERT INTO src VALUES (1,2),(1,3),(2,4) RETURNING id,n;
+--error 23505
+INSERT INTO src VALUES (3,6),(4,4);
+ALTER TABLE src DISABLE RULE route;
+INSERT INTO src VALUES (1,1),(2,2);
+UPDATE src SET (n,id) = (SELECT n+1,id) WHERE id=1 RETURNING id,n;
+SELECT id,n FROM dst ORDER BY id;
+DELETE FROM src;
+SELECT id,n FROM dst ORDER BY id;
+DROP VIEW v;
+DROP TABLE src, dst, changes;

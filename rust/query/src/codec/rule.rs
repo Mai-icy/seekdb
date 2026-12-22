@@ -148,6 +148,16 @@ impl Definition<'_> {
                 cx.levels[0].targets = query.projection.len();
             }
             cx.register(target)?;
+            if let BoundStatement::Insert { conflict_key: Some(key), .. } = action {
+                let number = match direction {
+                    Direction::Store => *cx.attribute_numbers.get(&(target, key.0)).ok_or(Error::InvalidDefinition)?,
+                    Direction::Load => i16::try_from(key.0).map_err(|_| Error::InvalidDefinition)?,
+                };
+                let (id, _) = cx.relations[&target].attributes.get(&number).ok_or(Error::InvalidDefinition)?;
+                if number <= 0 { return Err(Error::InvalidDefinition) }
+                cx.references.relations.entry(target).or_default().insert(number);
+                *key = if direction == Direction::Store { CatalogColumnId(number as u64) } else { *id };
+            }
             cx.levels[0].slots[TARGET.0] = match action {
                 BoundStatement::Insert { .. } => Slot::Output(0),
                 _ => Slot::Base(target),

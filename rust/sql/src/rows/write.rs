@@ -245,7 +245,7 @@ impl StatementWriter for StatementRows<'_, '_> {
         Ok(())
     }
 
-    fn insert(&mut self, storage: &Relation, row: &[ScalarValue]) -> error::Result<()> {
+    fn insert(&mut self, storage: &Relation, row: &[ScalarValue], skip_primary_conflict: bool) -> error::Result<bool> {
         let storage = storage.route(row)
             .map_err(|e| crate::diagnostic::check_failure(&self.writer.details, self.writer.date_style, e, storage, row))?;
         let values = storage.leaf_values(row)?;
@@ -253,15 +253,24 @@ impl StatementWriter for StatementRows<'_, '_> {
         let row = normalized.as_ref();
         storage.check_row(row, self.writer.notice)
             .map_err(|e| crate::diagnostic::check_failure(&self.writer.details, self.writer.date_style, e, storage, row))?;
+        let leaf = storage.leaf()?;
+        // The base write precedes all index mutations. A secondary unique
+        // violation must still abort and roll back the whole statement.
+        match self.writer.rows.insert(leaf, row) {
+            Ok(()) => {}
+            Err(row_store::Error::DuplicateKey { tablet }) if skip_primary_conflict && tablet == leaf.base.tablet => {
+                return Ok(false);
+            }
+            Err(error) => return Err(crate::diagnostic::write_failure(
+                &self.writer.details, self.writer.date_style, error, storage, row,
+            )),
+        }
         self.writer.references.record(None, Some(&storage.parent_values(row)?))?;
-        self.writer.rows
-            .insert(storage.leaf()?, row)
-            .map_err(|error| crate::diagnostic::write_failure(&self.writer.details, self.writer.date_style, error, storage, row))?;
         self.check_view(storage, row)?;
         if let Some((out, parameters, eval)) = self.returning {
             out.capture(&storage.parent_values(row)?, parameters, eval)?;
         }
-        Ok(())
+        Ok(true)
     }
 
     fn delete(&mut self, storage: &Relation, row: &[ScalarValue]) -> error::Result<bool> {

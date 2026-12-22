@@ -122,7 +122,7 @@ impl Session {
                 relation.open()?.metadata()
             };
             let name = relation.name();
-            let statement = if let Some(select) = select {
+            let mut statement = if let Some(select) = select {
                 let tree = bind_source(resolver, select, sql, images.context(context))?;
                 let types = tree.projection.iter().map(|t| t.sql_type.clone()).collect::<Vec<_>>();
                 let template = if joined.is_some() {
@@ -142,6 +142,7 @@ impl Session {
                 };
                 target.bind(node, sql, context, &catalog)?.ok_or_else(sql_error::unsupported)?
             };
+            crate::write::bind_conflict(resolver, node, &table, &target, &mut statement)?;
             crate::write::validate_assignments(&table, &statement)?;
             let returning = if let Some(projection) = returning {
                 let projection = scope.expand_query(projection);

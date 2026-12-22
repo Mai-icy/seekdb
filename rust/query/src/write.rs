@@ -80,6 +80,8 @@ pub enum BoundStatement<'sql, T = ()> {
         /// A query source supplies one output tuple to the assignment template.
         source: Option<Box<super::Query<'sql>>>,
         rows: Vec<Vec<Assignment>>,
+        /// Explicit primary key for ON CONFLICT (key) DO NOTHING.
+        conflict_key: Option<super::CatalogColumnId>,
     },
     Update { target: T, source: Option<Box<super::Query<'sql>>>, filter: Vec<Predicate>, assignments: Vec<Assignment> },
     Delete { target: T, source: Option<Box<super::Query<'sql>>>, filter: Vec<Predicate> },
@@ -120,7 +122,7 @@ impl<'sql, T> BoundStatement<'sql, T> {
     pub fn into_write(self) -> Result<(T, BoundStatement<'sql>), Self> {
         Ok(match self {
             Self::Query(_) | Self::Notify(_) => return Err(self),
-            Self::Insert { target, source, rows } => (target, BoundStatement::Insert { target: (), source, rows }),
+            Self::Insert { target, source, rows, conflict_key } => (target, BoundStatement::Insert { target: (), source, rows, conflict_key }),
             Self::Update { target, source, filter, assignments } => {
                 (target, BoundStatement::Update { target: (), source, filter, assignments })
             }
@@ -134,7 +136,7 @@ impl<'sql> BoundStatement<'sql> {
         match self {
             Self::Query(query) => BoundStatement::Query(query),
             Self::Notify(message) => BoundStatement::Notify(message),
-            Self::Insert { source, rows, .. } => BoundStatement::Insert { target, source, rows },
+            Self::Insert { source, rows, conflict_key, .. } => BoundStatement::Insert { target, source, rows, conflict_key },
             Self::Update { source, filter, assignments, .. } => BoundStatement::Update { target, source, filter, assignments },
             Self::Delete { source, filter, .. } => BoundStatement::Delete { target, source, filter },
         }

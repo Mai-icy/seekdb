@@ -453,6 +453,11 @@ impl<'a, 's, 'p> Definition<'a, 's, 'p> {
             crate::RuleAction::Write(write) => write,
         };
         let mut sql = self.write_action(action, update_event)?;
+        if let query::BoundStatement::Insert { conflict_key: Some(key), .. } = &action.statement {
+            let name = self.rule_fields.as_ref().and_then(|fields| fields.get(&(TARGET.0, key.0)))
+                .ok_or(Error::InvalidCatalog)?;
+            sql.push_str(&format!(" ON CONFLICT ({name}) DO NOTHING"));
+        }
         if !action.returning.is_empty() {
             let outputs = action.returning.iter().map(|expr| self.expr(expr)).collect::<Result<Vec<_>>>()?;
             sql.push_str(&format!(" RETURNING {}", outputs.join(", ")));

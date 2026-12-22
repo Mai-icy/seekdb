@@ -270,6 +270,7 @@ impl Node {
                         | Kind::Replace
                         | Kind::Ignore
                         | Kind::DuplicateKeyAssignments
+                        | Kind::PgConflictKey
                 ) || is_timeout_hint_clause(child)
             })
         {
@@ -287,6 +288,10 @@ impl Node {
         Some(rows.children.iter().map(row_elements))
     }
 
+    pub fn conflict_key(&self) -> Option<&[u8]> {
+        child(self, Kind::PgConflictKey).map(Node::as_text)
+    }
+
     pub fn identity_override(&self) -> Option<IdentityOverride> {
         match (self.kind, self.value) {
             (Kind::Insert, 1) => Some(IdentityOverride::System),
@@ -297,7 +302,7 @@ impl Node {
 
     pub fn plain_insert_target(&self) -> Option<(NamedTable<'_>, &[Node])> {
         if !self.children.iter().all(|child| {
-            matches!(child.kind, Kind::InsertTarget | Kind::InsertColumns | Kind::InsertRows | Kind::InsertQuery)
+            matches!(child.kind, Kind::InsertTarget | Kind::InsertColumns | Kind::InsertRows | Kind::InsertQuery | Kind::PgConflictKey)
                 || is_timeout_hint_clause(child)
         }) {
             return None;

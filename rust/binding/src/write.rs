@@ -168,7 +168,7 @@ impl WriteTarget<'_> {
                     }
                     rows.push(row);
                 }
-                BoundStatement::Insert { source: None, target: (), rows }
+                BoundStatement::Insert { source: None, conflict_key: None, target: (), rows }
             }
             PendingWrite::Update(update) => {
                 let Some(filter) = filter(update.filter?) else {
