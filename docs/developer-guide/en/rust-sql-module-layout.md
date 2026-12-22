@@ -18,6 +18,7 @@ The following dependencies are direct dependencies within the SQL pipeline. Shar
 - `binding` depends on `parser` and `query`. It resolves names, types, expressions, and statement-specific syntax.
 - `scalar` owns the scalar program, its evaluator, and `EvalContext`. Codegen builds programs. The executor supplies the statement clock and time zone when it evaluates a program.
 - `physical-plan` depends on `scalar`. It owns physical plan descriptions. A read root connects scans, row operators, blocking operators, and joins through child plans.
+- `sql/src/notify.rs` tracks transactional subscriptions and notification delivery. The PostgreSQL frontend drains committed notifications at command boundaries.
 - `rewrite` turns one `BoundStatement` into an ordered list of bound statements. It expands views, normalizes predicates and applies [DML rewrite rules](rust-dml-rules.md) before planning.
 - `logical-plan` defines relational operators over bound expressions and relation IDs.
 - `optimizer` builds the initial logical tree from the rewritten query. Its dependencies are logical types and SQL types.
