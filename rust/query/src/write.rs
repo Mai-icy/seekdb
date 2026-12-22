@@ -56,12 +56,25 @@ pub enum WriteKind {
     Delete,
 }
 
+#[derive(Clone, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub struct Notification {
+    pub channel: String,
+    pub payload: String,
+}
+
+impl Notification {
+    pub fn valid(&self) -> bool {
+        !self.channel.is_empty() && !self.channel.contains('\0') && !self.payload.contains('\0') && self.payload.len() < 8000
+    }
+}
+
 /// A resolved statement. Binding diagnostics never cross this boundary.
 /// The target is supplied by the caller: a catalog OID in a stored action,
 /// or the resolved target and its execution context during rewriting.
 #[derive(serde::Serialize, serde::Deserialize)]
 pub enum BoundStatement<'sql, T = ()> {
     Query(Box<super::Query<'sql>>),
+    Notify(Notification),
     Insert {
         target: T,
         /// A query source supplies one output tuple to the assignment template.
@@ -75,7 +88,7 @@ pub enum BoundStatement<'sql, T = ()> {
 impl<'sql, T> BoundStatement<'sql, T> {
     pub fn write_kind(&self) -> Option<WriteKind> {
         match self {
-            Self::Query(_) => None,
+            Self::Query(_) | Self::Notify(_) => None,
             Self::Insert { .. } => Some(WriteKind::Insert),
             Self::Update { .. } => Some(WriteKind::Update),
             Self::Delete { .. } => Some(WriteKind::Delete),
@@ -84,22 +97,22 @@ impl<'sql, T> BoundStatement<'sql, T> {
 
     pub fn target(&self) -> Option<&T> {
         match self {
-            Self::Query(_) => None,
+            Self::Query(_) | Self::Notify(_) => None,
             Self::Insert { target, .. } | Self::Update { target, .. } | Self::Delete { target, .. } => Some(target),
         }
     }
 
     pub fn target_mut(&mut self) -> Option<&mut T> {
         match self {
-            Self::Query(_) => None,
+            Self::Query(_) | Self::Notify(_) => None,
             Self::Insert { target, .. } | Self::Update { target, .. } | Self::Delete { target, .. } => Some(target),
         }
     }
 
     /// Detach planning metadata without cloning the assignments or conditions.
-    pub fn into_write(self) -> Result<(T, BoundStatement<'sql>), Box<super::Query<'sql>>> {
+    pub fn into_write(self) -> Result<(T, BoundStatement<'sql>), Self> {
         Ok(match self {
-            Self::Query(query) => return Err(query),
+            Self::Query(_) | Self::Notify(_) => return Err(self),
             Self::Insert { target, source, rows } => (target, BoundStatement::Insert { target: (), source, rows }),
             Self::Update { target, filter, assignments } => {
                 (target, BoundStatement::Update { target: (), filter, assignments })
@@ -113,6 +126,7 @@ impl<'sql> BoundStatement<'sql> {
     pub fn with_target<T>(self, target: T) -> BoundStatement<'sql, T> {
         match self {
             Self::Query(query) => BoundStatement::Query(query),
+            Self::Notify(message) => BoundStatement::Notify(message),
             Self::Insert { source, rows, .. } => BoundStatement::Insert { target, source, rows },
             Self::Update { filter, assignments, .. } => BoundStatement::Update { target, filter, assignments },
             Self::Delete { filter, .. } => BoundStatement::Delete { target, filter },

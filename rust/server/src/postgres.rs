@@ -373,6 +373,9 @@ impl QueryHandler {
         if reply.is_ok() {
             output.report(&mut session).map_err(errors::query_error)?;
         }
+        for delivery in session.drain_notifications() {
+            output.notification(delivery).map_err(errors::query_error)?;
+        }
         for notice in session.drain_notices() {
             output.notice(notice).map_err(errors::query_error)?;
         }

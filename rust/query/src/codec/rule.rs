@@ -121,6 +121,10 @@ impl Definition<'_> {
         for action in &mut self.actions {
             cx.levels[0].targets = 0;
             cx.levels[0].slots[TARGET.0] = Slot::Output(0);
+            if let BoundStatement::Notify(message) = action {
+                if !message.valid() { return Err(Error::InvalidDefinition); }
+                continue;
+            }
             if let BoundStatement::Query(query) = action {
                 cx.row_expression = false;
                 cx.query(query)?;
@@ -151,7 +155,7 @@ impl Definition<'_> {
                 cx.levels[0].slots[0] = saved;
             }
             let rows = match action {
-                BoundStatement::Query(_) => return Err(Error::InvalidDefinition),
+                BoundStatement::Query(_) | BoundStatement::Notify(_) => return Err(Error::InvalidDefinition),
                 BoundStatement::Insert { rows, .. } => {
                     let Some(first) = rows.first() else {
                         return Err(Error::InvalidDefinition);

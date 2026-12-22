@@ -210,4 +210,4 @@ mod predicate_rules;
 pub use predicate_rules::same_comparison_type;
 
 mod write;
-pub use write::{Assignment, AssignmentValue, BoundStatement, WriteKind};
+pub use write::{Assignment, AssignmentValue, BoundStatement, Notification, WriteKind};

@@ -853,3 +853,33 @@ fn rule_modes_obey_transaction_local_replication_role() {
         assert_eq!(crate::into_diagnostic(err).unwrap().state, sql_error::SqlState::INSUFFICIENT_PRIVILEGE);
     }
 }
+
+#[test]
+fn notify_is_transactional_and_not_per_row() {
+    let dir = tempfile::tempdir().unwrap();
+    let instance = Instance::open(dir.path()).unwrap();
+    let config = Arc::new(Config::open(&dir.path().join("etc/test.conf"), Default::default()).unwrap());
+    let mut s = Session::new(instance.main.clone(), config.clone(), || false, 1);
+    let mut listener = Session::new(instance.main, config, || false, 2);
+    run(&mut listener, "LISTEN changes");
+    run(&mut s, "CREATE TABLE t(id INT PRIMARY KEY)");
+    run(&mut s, "CREATE RULE n AS ON DELETE TO t DO ALSO NOTIFY changes, 'deleted'");
+    run(&mut s, "BEGIN");
+    run(&mut s, "DELETE FROM t");
+    run(&mut s, "NOTIFY changes, 'deleted'");
+    run(&mut s, "SAVEPOINT p");
+    run(&mut s, "NOTIFY changes, 'later'");
+    run(&mut s, "ROLLBACK TO p");
+    assert!(listener.drain_notifications().is_empty());
+    run(&mut s, "COMMIT");
+    let result = listener.drain_notifications();
+    assert_eq!(result.len(), 1);
+    assert_eq!(result[0].payload, "deleted");
+    run(&mut s, "BEGIN");
+    run(&mut s, "DELETE FROM t");
+    run(&mut s, "ROLLBACK");
+    assert!(listener.drain_notifications().is_empty());
+    run(&mut listener, "UNLISTEN *");
+    run(&mut s, "DELETE FROM t");
+    assert!(listener.drain_notifications().is_empty());
+}

@@ -96,6 +96,10 @@ impl Session {
         let mut actions = Vec::new();
         let mut targets = Vec::new();
         for (node, select) in syntax.actions.iter().zip(&queries) {
+            if let Some(message) = crate::notify::message(node)? {
+                actions.push(query::BoundStatement::Notify(message));
+                continue;
+            }
             let (node, returning) = node.split_returning();
             if node.as_query().is_some() {
                 let tree = bind_source(resolver, select.as_ref().ok_or_else(sql_error::unsupported)?, sql, images.context(context))?;

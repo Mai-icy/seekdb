@@ -444,6 +444,11 @@ impl<'a, 's, 'p> Definition<'a, 's, 'p> {
 
     fn rule_action(&mut self, action: &'a crate::RuleAction, update_event: bool) -> Result<String> {
         let action = match action {
+            crate::RuleAction::Notify(message) => {
+                let channel = super::identifier::quote(message.channel.clone());
+                let payload = message.payload.replace('\'', "''");
+                return Ok(if payload.is_empty() { format!("NOTIFY {channel}") } else { format!("NOTIFY {channel}, '{payload}'") });
+            }
             crate::RuleAction::Query { tree, .. } => return self.select(tree, None),
             crate::RuleAction::Write(write) => write,
         };
@@ -467,7 +472,7 @@ impl<'a, 's, 'p> Definition<'a, 's, 'p> {
         }
         let relation = if action.only { format!("ONLY {relation}") } else { relation };
         let (mut sql, filter) = match &action.statement {
-            BoundStatement::Query(_) => return Err(Error::InvalidCatalog),
+            BoundStatement::Query(_) | BoundStatement::Notify(_) => return Err(Error::InvalidCatalog),
             BoundStatement::Insert { source, rows, .. } => {
                 let first = rows.first().ok_or(Error::InvalidCatalog)?;
                 if first.is_empty() {

@@ -173,6 +173,7 @@ pub struct Session {
     config: Arc<dyn Configuration>,
     active: Option<Transaction>,
     deferred: crate::rows::DeferredChecks,
+    mailbox: crate::notify::Mailbox,
     sequences: std::cell::RefCell<catalog::SequenceSession>,
     transaction_timestamp: i64,
     // A READ COMMITTED query need not leave an engine snapshot behind.
@@ -215,6 +216,7 @@ impl Session {
             config,
             active: None,
             deferred: Default::default(),
+            mailbox: Default::default(),
             sequences: Default::default(),
             transaction_timestamp: 0,
             mode_fixed: false,
@@ -422,6 +424,17 @@ impl Session {
         self.notices.borrow_mut().push(Notice::new("NOTICE", sql_error::SqlState::SUCCESSFUL_COMPLETION, message));
     }
 
+    fn publish_channels(&self, operations: Vec<crate::notify::Operation>) {
+        if operations.is_empty() { return; }
+        let database = self.instance.connection.as_ref().map_or(crate::DEFAULT_DATABASE, |c| c.name());
+        self.instance.channels.commit(database, self.state.client_id() as i32, &self.mailbox, operations);
+    }
+
+    pub fn drain_notifications(&self) -> Vec<crate::Delivery> {
+        if self.active.is_some() { return Vec::new(); }
+        self.mailbox.drain()
+    }
+
     pub fn drain_notices(&mut self) -> impl Iterator<Item = Notice> + '_ {
         let minimum = match self.settings.get(Key::ClientMinMessages) {
             Some(Setting::Text(level)) => level.as_ref(),
@@ -482,6 +495,16 @@ impl Session {
             return Err(sql_error::Diagnostic::error(sql_error::SqlState::IN_FAILED_SQL_TRANSACTION, "current transaction is aborted").into());
         }
         match statement {
+            Statement::Session(SessionCommand::Channel(node)) => {
+                let (tag, operation) = crate::notify::operation(node)?;
+                if self.active.is_none() && self.autocommit() {
+                    self.publish_channels(vec![operation]);
+                } else {
+                    if self.active.is_none() { self.begin()?; }
+                    self.deferred.channels.push(operation);
+                }
+                Ok(Reply::Command(tag, None))
+            }
             Statement::Transaction(command) => {
                 let (command, tag) = match command {
                     TransactionCommand::Begin { .. } => (command, "BEGIN"),
@@ -1084,7 +1107,11 @@ impl Session {
             } else {
                 pending.validate(&self.instance, &tx, self.search_path()).and_then(|()| engine.commit(&tx).map(drop).map_err(error::Error::from))
             };
-            self.settings.finish(result.is_ok() && !matches!(command, TransactionCommand::Rollback));
+            let committed = result.is_ok() && !matches!(command, TransactionCommand::Rollback);
+            self.settings.finish(committed);
+            if committed {
+                self.publish_channels(pending.channels);
+            }
             if let Err(error) = result {
                 let _ = engine.abort(&tx);
                 return Err(error);

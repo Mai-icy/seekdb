@@ -93,10 +93,12 @@ impl<E, P, F> Expansion<'_, E, P, F> {
     {
         let (mut target, write) = match statement.into_write() {
             Ok(parts) => parts,
-            Err(mut query) => {
-                (self.prepare)(&mut query)?;
-                super::query(&mut query);
-                products.push(BoundStatement::Query(query));
+            Err(mut auxiliary) => {
+                if let BoundStatement::Query(query) = &mut auxiliary {
+                    (self.prepare)(query)?;
+                    super::query(query);
+                }
+                products.push(auxiliary);
                 return Ok(());
             }
         };

@@ -44,7 +44,7 @@ pub fn row_assignment(
 
 pub fn plan_write(write: BoundStatement, columns: &[WriteColumn]) -> Result<LoweredWrite, LoweringError> {
     let selection = match &write {
-        BoundStatement::Query(_) => return Err(LoweringError::Unsupported),
+        BoundStatement::Query(_) | BoundStatement::Notify(_) => return Err(LoweringError::Unsupported),
         BoundStatement::Insert { .. } => PrimaryKeySelection::Full,
         BoundStatement::Update { filter, .. } | BoundStatement::Delete { filter, .. } => {
             let primary = columns.iter().find(|column| column.primary).map(|column| column.id);

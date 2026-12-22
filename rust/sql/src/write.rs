@@ -210,7 +210,7 @@ pub(crate) fn plan_write<T>(
         let assignments = match &bound {
             query::BoundStatement::Insert { rows, .. } => rows.first().map(Vec::as_slice).unwrap_or_default(),
             query::BoundStatement::Update { assignments, .. } => assignments.as_slice(),
-            query::BoundStatement::Delete { .. } | query::BoundStatement::Query(_) => &[],
+            query::BoundStatement::Delete { .. } | query::BoundStatement::Query(_) | query::BoundStatement::Notify(_) => &[],
         };
         assignments.iter().map(|a| a.column.0)
     });
@@ -258,7 +258,7 @@ fn check_write_columns(access: &catalog::ColumnAccess, write: &query::BoundState
     use sql_types::postgres::acl::Privileges;
     let mut reads = std::collections::BTreeSet::new();
     let filter = match write {
-        query::BoundStatement::Query(_) => return Err(sql_error::unsupported()),
+        query::BoundStatement::Query(_) | query::BoundStatement::Notify(_) => return Err(sql_error::unsupported()),
         query::BoundStatement::Insert { rows, .. } => {
             for assignment in rows.iter().flatten() {
                 access.require(assignment.column.0, Privileges::INSERT)?;
@@ -324,7 +324,7 @@ fn apply_identity_override<T>(
         Ok(())
     };
     match write {
-        query::BoundStatement::Query(_) => return Err(sql_error::unsupported()),
+        query::BoundStatement::Query(_) | query::BoundStatement::Notify(_) => return Err(sql_error::unsupported()),
         query::BoundStatement::Insert { rows, .. } => rows.iter_mut().flatten().try_for_each(check),
         query::BoundStatement::Update { assignments, .. } => assignments.iter_mut().try_for_each(check),
         query::BoundStatement::Delete { .. } => Ok(()),

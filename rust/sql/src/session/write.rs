@@ -36,6 +36,7 @@ struct Command {
 }
 
 enum Product {
+    Notify(query::Notification),
     Write(Command),
     Read(crate::write::ReadAction),
 }
@@ -122,11 +123,16 @@ impl WritePlan {
         for product in products {
             let (mut product, bound) = match product.into_write() {
                 Ok(parts) => parts,
-                Err(tree) => {
+                Err(query::BoundStatement::Notify(message)) => {
+                    commands.push(Product::Notify(message));
+                    continue;
+                }
+                Err(query::BoundStatement::Query(tree)) => {
                     let read = reads.pop_front().ok_or(catalog::Error::InvalidCatalog)?;
                     commands.push(Product::Read(read.plan(access, tree)?));
                     continue;
                 }
+                Err(_) => return Err(catalog::Error::InvalidCatalog.into()),
             };
             let uses_input = product.data.uses_input;
             let output = product.data.plan_returning(access.resolver()?)?;
@@ -164,7 +170,7 @@ impl WritePlan {
     pub(super) fn output(&self) -> Option<&crate::write::Output> {
         self.commands.iter().find_map(|p| match p {
             Product::Write(command) => command.output.as_ref(),
-            Product::Read(_) => None,
+            Product::Read(_) | Product::Notify(_) => None,
         })
     }
 
@@ -174,7 +180,7 @@ impl WritePlan {
             None if !self.input_types.is_empty() => self.input_types.clone(),
             None => self.commands.iter().find_map(|command| match command {
                 Product::Write(command) => Some(command.target.parameter_types(count)),
-                Product::Read(_) => None,
+                Product::Read(_) | Product::Notify(_) => None,
             }).unwrap_or_else(|| vec![None; count]),
         }
     }
@@ -331,6 +337,10 @@ impl Session {
         for product in &plan.commands {
             let command = match product {
                 Product::Write(command) => command,
+                Product::Notify(message) => {
+                    pending.channels.push(crate::notify::Operation::Notify(message.clone()));
+                    continue;
+                }
                 Product::Read(read) => {
                     functions.evaluate(|eval| {
                         if read.uses_input {
@@ -576,6 +586,7 @@ impl Session {
                 let _ = engine.abort(&txn);
                 return Err(error.into());
             }
+            self.publish_channels(pending.channels);
         } else if implicit
             || finish_failed
             || result.as_ref().is_err_and(|error| {

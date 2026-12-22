@@ -67,9 +67,12 @@ pub struct RowStore {
     cache: std::sync::Arc<::catalog::Cache>,
     directory: std::sync::Arc<::catalog::Directory>,
     backends: std::sync::Arc<system_view::Backends>,
+    channels: std::sync::Arc<notify::Channels>,
     connection: Option<std::sync::Arc<::catalog::Connection>>,
 }
 mod instance;
+mod notify;
+pub use notify::Delivery;
 pub use instance::RowDirectory;
 pub const DEFAULT_DATABASE: &str = ::catalog::DEFAULT_DATABASE;
 

@@ -54,7 +54,7 @@ pub fn generate_write(
     let ids = columns.iter().map(|column| column.id).collect::<Vec<_>>();
     let mut lowering = Lowering::new(&ids);
     let operation = match write {
-        BoundStatement::Query(_) => return Err(LoweringError::Unsupported),
+        BoundStatement::Query(_) | BoundStatement::Notify(_) => return Err(LoweringError::Unsupported),
         BoundStatement::Insert { rows, .. } => {
             let mut compiled = Vec::with_capacity(rows.len());
             for row in rows {

@@ -118,7 +118,7 @@ pub fn expand_write(write: &mut BoundStatement, columns: &VirtualColumns) {
             filter
         }
         BoundStatement::Delete { filter, .. } => filter,
-        BoundStatement::Query(_) | BoundStatement::Insert { .. } => return,
+        BoundStatement::Query(_) | BoundStatement::Notify(_) | BoundStatement::Insert { .. } => return,
     };
     for predicate in filter {
         predicate.substitute_columns(&mut |v, levels| columns.expand(v, levels));

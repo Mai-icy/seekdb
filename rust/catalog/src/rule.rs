@@ -33,6 +33,7 @@ pub struct WriteRule {
 }
 
 pub enum RuleAction {
+    Notify(query::Notification),
     Query { owner: Oid, tree: Box<query::Query<'static>> },
     Write(WriteAction),
 }
@@ -93,7 +94,9 @@ impl Reader<'_> {
             .map(|action| {
                 let (options, statement) = match action.into_write() {
                     Ok(parts) => parts,
-                    Err(tree) => return Ok(RuleAction::Query { owner: owner.relowner, tree }),
+                    Err(query::BoundStatement::Query(tree)) => return Ok(RuleAction::Query { owner: owner.relowner, tree }),
+                    Err(query::BoundStatement::Notify(message)) => return Ok(RuleAction::Notify(message)),
+                    Err(_) => return Err(Error::InvalidCatalog),
                 };
                 let target = self.require::<Class>(options.oid)?;
                 if !matches!(target.relkind.as_str(), "r" | "p" | "v") {

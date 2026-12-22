@@ -1170,6 +1170,10 @@ impl Node {
         Ok(Self::new(Kind::PgReturning, vec![self, query]))
     }
 
+    pub fn notification_payload(&self) -> Option<&[u8]> {
+        (self.kind == Kind::PgNotify).then(|| self.children.first().map_or(&[][..], Self::as_text))
+    }
+
     pub fn split_returning(&self) -> (&Self, Option<&Self>) {
         if self.kind == Kind::PgReturning {
             (&self.children[0], Some(&self.children[1]))

@@ -50,7 +50,7 @@ fn expressions(write: &mut BoundStatement, mut visit: impl FnMut(&mut Expr)) {
         }
     };
     let filter = match write {
-        BoundStatement::Query(_) => return,
+        BoundStatement::Query(_) | BoundStatement::Notify(_) => return,
         BoundStatement::Insert { rows, .. } => {
             rows.iter_mut().flatten().for_each(assignments);
             return;
@@ -97,6 +97,7 @@ pub(crate) fn map_view_rule(rule: &mut catalog::WriteRule, views: &[WriteView]) 
     }
     for action in &mut rule.actions {
         match action {
+            catalog::RuleAction::Notify(_) => {}
             catalog::RuleAction::Query { tree, .. } => query::codec::rule::source_expressions(tree, 1, &mut map),
             catalog::RuleAction::Write(action) => {
                 expressions(&mut action.statement, |expr| map(expr, 0));
@@ -178,7 +179,7 @@ pub(super) fn exclude<T>(
         return Ok(Vec::new());
     }
     let (filter, assignments): (_, &[Assignment]) = match write {
-        BoundStatement::Query(_) => return Err(sql_error::unsupported()),
+        BoundStatement::Query(_) | BoundStatement::Notify(_) => return Err(sql_error::unsupported()),
         BoundStatement::Insert { rows, .. } => {
             return rows
                 .iter()
@@ -249,6 +250,7 @@ pub(crate) fn fire_rule(
         });
     };
     let rule = match rule {
+        catalog::RuleAction::Notify(message) => return Ok(BoundStatement::Notify(message)),
         catalog::RuleAction::Query { owner, mut tree } => {
             correlate(&mut tree);
             let (inputs, uses_input) = event_inputs(access, parent, write, condition, &references)?;
@@ -339,7 +341,7 @@ fn event_inputs(
         Ok(Projection { condition, values })
     };
     let input = match write {
-        BoundStatement::Query(_) => return Err(sql_error::unsupported()),
+        BoundStatement::Query(_) | BoundStatement::Notify(_) => return Err(sql_error::unsupported()),
         BoundStatement::Insert { rows, .. } => {
             Input::Values(rows.iter().map(|r| project(r, true)).collect::<error::Result<_>>()?)
         }

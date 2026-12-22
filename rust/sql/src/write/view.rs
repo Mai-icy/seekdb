@@ -175,7 +175,7 @@ impl WriteView {
         }
         if !matches!(write, BoundStatement::Insert { .. }) {
             let filter = match write {
-                BoundStatement::Query(_) => return Err(sql_error::unsupported()),
+                BoundStatement::Query(_) | BoundStatement::Notify(_) => return Err(sql_error::unsupported()),
                 BoundStatement::Update {
                     assignments,
                     filter,
@@ -212,7 +212,7 @@ impl WriteView {
             }
         }
         match write {
-            BoundStatement::Query(_) => return Err(sql_error::unsupported()),
+            BoundStatement::Query(_) | BoundStatement::Notify(_) => return Err(sql_error::unsupported()),
             BoundStatement::Insert { rows, .. } => {
                 for row in rows {
                     self.assignments(destination, row, true, &mut calls)?;
