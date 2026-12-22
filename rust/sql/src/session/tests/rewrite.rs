@@ -969,3 +969,20 @@ fn joined_event_fires_rules_once_per_target_and_returns_the_changed_row() {
     ids(&mut s, "src", &[2]);
     ids(&mut s, "history", &[]);
 }
+
+#[test]
+fn multiassignment_rule_returns_event_images_and_destination_columns() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut s = session(dir.path(), false);
+    run(&mut s, "CREATE TABLE src(id int PRIMARY KEY, n int)");
+    run(&mut s, "CREATE TABLE dst(id int PRIMARY KEY, a int[], n int)");
+    run(&mut s, "INSERT INTO src VALUES (1, 6)");
+    run(&mut s, "INSERT INTO dst VALUES (1, ARRAY[0], 0)");
+    run(&mut s, "CREATE RULE r AS ON UPDATE TO src DO INSTEAD UPDATE dst d SET (a[1], n) = (SELECT OLD.n, NEW.n+10) WHERE d.id=NEW.id RETURNING NEW.*");
+    let rows = query(&mut s, "UPDATE src SET n=n+1 RETURNING id,n").unwrap();
+    assert_eq!(rows, vec![vec![ScalarValue::integer(1), ScalarValue::integer(7)]]);
+    assert_eq!(query(&mut s, "SELECT a[1],n FROM dst").unwrap(), vec![vec![ScalarValue::integer(6), ScalarValue::integer(17)]]);
+    run(&mut s, "CREATE OR REPLACE RULE r AS ON UPDATE TO src DO INSTEAD UPDATE dst d SET (a[1], n) = (OLD.n, NEW.n+10) WHERE d.id=NEW.id RETURNING OLD.id,d.n");
+    assert_eq!(query(&mut s, "UPDATE src SET n=8 RETURNING n").unwrap(), vec![vec![ScalarValue::integer(18)]]);
+    assert!(query(&mut s, "UPDATE src SET (id,n)=(1)").is_err());
+}

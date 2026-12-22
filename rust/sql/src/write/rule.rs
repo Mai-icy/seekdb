@@ -101,6 +101,7 @@ pub(crate) fn map_view_rule(rule: &mut catalog::WriteRule, views: &[WriteView]) 
             catalog::RuleAction::Query { tree, .. } => query::codec::rule::source_expressions(tree, 1, &mut map),
             catalog::RuleAction::Write(action) => {
                 expressions(&mut action.statement, |expr| map(expr, 0));
+                for expr in &mut action.returning { map(expr, 0) }
                 if let Some(query) = action.statement.source_mut().and_then(Option::as_mut) {
                     query::codec::rule::source_expressions(query, 1, &mut map);
                 }
@@ -280,6 +281,10 @@ pub(crate) fn fire_rule(
         correlate(&mut source);
         crate::select::plan_rule_source(access, source, rule.owner)
     }).transpose()?;
+    let mut outputs = rule.returning;
+    for expr in &mut outputs {
+        expr.substitute_columns(&mut |var, _| capture(var));
+    }
     let mut calls = std::collections::BTreeSet::new();
     expressions(&mut action, |expr| {
         calls.extend(expr.called_functions());
@@ -305,8 +310,8 @@ pub(crate) fn fire_rule(
     let mut next = super::statement(table, checks, action, width);
     let target = &mut next.target_mut().ok_or(catalog::Error::InvalidCatalog)?.data;
     if let Some(returning) = &parent.returning {
-        if !rule.returning.is_empty() {
-            target.returning = Some(returning.replace(&parent.table, &rule.returning)?);
+        if !outputs.is_empty() {
+            target.returning = Some(returning.replace(&parent.table, &outputs)?);
         }
     }
     (target.inputs, target.uses_input) = event_inputs(access, parent, write, condition, &references)?;

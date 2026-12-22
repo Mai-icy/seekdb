@@ -1650,7 +1650,18 @@ peg::parser! {
         rule assignment() -> Node = target:(array_target() / column()) "=" _ value:expr_or_default() {
             Node::new(Kind::Assignment, vec![target, value])
         }
-        rule assignments() -> Vec<Node> = values:(assignment() ++ ("," _)) { values }
+        rule assignment_group() -> Vec<Node>
+            = enabled(mode.postgres) "(" _ targets:((array_target() / column()) ++ ("," _)) ")" _ "=" _
+                values:(kw("row")? "(" _ values:(expr_or_default() ++ ("," _)) ")" _ { values }
+                    / "(" _ kw("select") values:(expr(0) ++ ("," _)) ")" _ { values }) {?
+                if targets.len() != values.len() {
+                    return Err("number of columns does not match number of values");
+                }
+                Ok(targets.into_iter().zip(values).map(|(target, value)|
+                    Node::new(Kind::Assignment, vec![target, value])).collect())
+            }
+            / single:assignment() { vec![single] }
+        rule assignments() -> Vec<Node> = values:(assignment_group() ++ ("," _)) { values.into_iter().flatten().collect() }
         rule row() -> Node = "(" _ first:expr_or_default()? rest:("," _ value:expr_or_default() { value })* ")" _ {
             let mut values:Vec<Node>=first.into_iter().collect();
             if values.is_empty() && !rest.is_empty() { values.push(Node::missing()); }

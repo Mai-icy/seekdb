@@ -144,7 +144,10 @@ impl Session {
             };
             crate::write::validate_assignments(&table, &statement)?;
             let returning = if let Some(projection) = returning {
-                let result = crate::write::Returning::bind(resolver, &table, name.table.as_bytes(), projection, sql, settings)?;
+                let projection = scope.expand_query(projection);
+                let result = crate::write::Returning::bind(
+                    resolver, &table, name.table.as_bytes(), &projection, sql, settings, Some(&scope),
+                )?;
                 result.validate_shape(&source)?;
                 result.expressions
             } else {

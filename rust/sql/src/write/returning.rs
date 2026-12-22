@@ -34,9 +34,9 @@ pub(crate) struct Output {
 }
 
 impl Output {
-    pub fn capture(&self, row: &[ScalarValue], eval: scalar::EvalContext<'_>) -> error::Result<()> {
+    pub fn capture(&self, row: &[ScalarValue], parameters: &[ScalarValue], eval: scalar::EvalContext<'_>) -> error::Result<()> {
         let values = self.programs.iter()
-            .map(|program| program.evaluate_with_values(row, &[], eval))
+            .map(|program| program.evaluate_with_values(row, parameters, eval))
             .collect::<Result<Vec<_>, _>>()?;
         self.rows.borrow_mut().push(values);
         Ok(())
@@ -51,9 +51,11 @@ impl Returning {
         node: &parser::Node,
         sql: &[u8],
         settings: crate::CompileSettings,
+        scope: Option<&binding::DmlRuleScope>,
     ) -> error::Result<Self> {
         let snapshot = super::write_snapshot(resolver, crate::catalog::Parameters::Simple, table, name);
-        let context = settings.binding(&table.schema, false);
+        let mut context = settings.binding(&table.schema, false);
+        if let Some(scope) = scope { context = scope.context(context) }
         let Some(BoundStatement::Query(tree)) = binding::bind_native_read(node, sql, context, &snapshot)? else {
             return Err(sql_error::unsupported());
         };
@@ -150,7 +152,7 @@ impl Returning {
 impl<T> super::WriteTarget<T> {
     pub(crate) fn bind_returning(&mut self, resolver: catalog::Resolver<'_, '_>, node: &parser::Node, write: crate::WriteSource<'_>) -> error::Result<()> {
         let input = self.table.views.last().map_or(&self.table.catalog, |v| &v.metadata);
-        let ret = Returning::bind(resolver, input, &self.table.name, node, write.source, write.settings)?;
+        let ret = Returning::bind(resolver, input, &self.table.name, node, write.source, write.settings, None)?;
         ret.check(&self.table)?;
         self.returning = Some(ret);
         Ok(())

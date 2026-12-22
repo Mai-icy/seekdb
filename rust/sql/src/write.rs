@@ -395,7 +395,7 @@ impl<T> CompiledWrite<T> {
     ) -> error::Result<(u64, u64)> {
         rule::execute(&self.inputs, access, parameters, writer, eval, control, &|writer, parameters| {
             let mut rows = writer.statement(&self.checks, eval);
-            rows.returning = output.map(|out| (out, eval));
+            rows.returning = output.map(|out| (out, parameters, eval));
             executor::execute_write(&self.operation, parameters, &mut rows, storage, eval, control)
         })
     }
