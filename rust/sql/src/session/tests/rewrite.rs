@@ -666,3 +666,50 @@ fn insert_from_view_rewrites_the_source_and_fires_the_stored_rule() {
     ids(&mut s, "dest", &[2, 3]);
     ids(&mut s, "history", &[3]);
 }
+
+#[test]
+fn alter_rule_preserves_identity_and_controls_firing_after_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    {
+        let mut s = session(dir.path(), false);
+        run(&mut s, "CREATE TABLE events(id INT PRIMARY KEY)");
+        run(&mut s, "CREATE TABLE logs(id INT PRIMARY KEY)");
+        run(&mut s, "CREATE RULE audit AS ON INSERT TO events DO ALSO INSERT INTO logs VALUES (NEW.id)");
+        let original = query(&mut s, "SELECT oid FROM pg_rewrite WHERE rulename = 'audit'").unwrap();
+        run(&mut s, "ALTER RULE audit ON events RENAME TO trace");
+        assert_eq!(query(&mut s, "SELECT oid FROM pg_rewrite WHERE rulename = 'trace'").unwrap(), original);
+        run(&mut s, "ALTER TABLE events DISABLE RULE trace");
+        run(&mut s, "INSERT INTO events VALUES (1)");
+        run(&mut s, "ALTER TABLE events ENABLE ALWAYS RULE trace");
+        run(&mut s, "INSERT INTO events VALUES (2)");
+        run(&mut s, "ALTER TABLE events ENABLE REPLICA RULE trace");
+    }
+    let mut s = session(dir.path(), true);
+    run(&mut s, "INSERT INTO events VALUES (3)");
+    run(&mut s, "ALTER TABLE events ENABLE RULE trace");
+    run(&mut s, "INSERT INTO events VALUES (4)");
+    ids(&mut s, "logs", &[2, 4]);
+    run(&mut s, "DROP RULE trace ON events CASCADE");
+    run(&mut s, "DROP RULE IF EXISTS trace ON events RESTRICT");
+}
+
+#[test]
+fn select_rule_replaces_only_an_existing_view_without_changing_its_shape() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut s = session(dir.path(), false);
+    run(&mut s, "CREATE TABLE src(id INT PRIMARY KEY)");
+    run(&mut s, "INSERT INTO src VALUES (1),(2)");
+    run(&mut s, "CREATE VIEW v AS SELECT id FROM src");
+    run(&mut s, r#"CREATE OR REPLACE RULE "_RETURN" AS ON SELECT TO v DO INSTEAD SELECT id FROM src WHERE id > 1"#);
+    ids(&mut s, "v", &[2]);
+    for sql in [
+        r#"ALTER RULE "_RETURN" ON v RENAME TO other"#,
+        r#"ALTER TABLE v DISABLE RULE "_RETURN""#,
+        r#"DROP RULE "_RETURN" ON v CASCADE"#,
+        r#"CREATE OR REPLACE RULE "_RETURN" AS ON SELECT TO src DO INSTEAD SELECT 1 AS id"#,
+        r#"CREATE OR REPLACE RULE "_RETURN" AS ON SELECT TO v DO INSTEAD SELECT id, id AS n FROM src"#,
+    ] {
+        assert!(query(&mut s, sql).is_err(), "{sql}");
+    }
+    ids(&mut s, "v", &[2]);
+}

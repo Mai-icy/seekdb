@@ -54,7 +54,7 @@ impl CatalogEdit<'_> {
             targets,
             body,
         } = definition;
-        let owner = self.lock_definition(relation, &["r", "v"], ObjectLockMode::AccessExclusive)?;
+        let owner = self.lock_definition(relation, &["r", "v", "p"], ObjectLockMode::AccessExclusive)?;
         let w = self.writer();
         if owner.oid < Oid(crate::FIRST) {
             return Err(Error::UnsupportedView);
@@ -104,14 +104,54 @@ impl CatalogEdit<'_> {
         w.invalidate_relation(owner.oid)
     }
 
-    pub fn drop_rule(&self, relation: TableName<'_>, name: &str) -> Result<(), Error> {
-        let owner = self.lock_definition(relation, &["v", "r"], ObjectLockMode::AccessExclusive)?;
+    fn alter_rule(
+        &self,
+        relation: TableName<'_>,
+        name: &str,
+        change: impl FnOnce(&mut Rewrite) -> Result<(), Error>,
+    ) -> Result<(), Error> {
+        let owner = self.lock_definition(relation, &["v", "r", "p"], ObjectLockMode::AccessExclusive)?;
+        let w = self.writer();
+        let old = w.read.rewrite_rule(owner.oid, name)?
+            .ok_or_else(|| Error::MissingRule(name.into(), relation.table.into()))?;
+        if old.ev_type == "1" || owner.oid < Oid(crate::FIRST) {
+            return Err(Error::ReservedRuleName(relation.table.into()));
+        }
+        let mut next = old.clone();
+        change(&mut next)?;
+        if next.rulename != name && w.read.rewrite_rule(owner.oid, &next.rulename)?.is_some() {
+            return Err(Error::RuleExists(next.rulename, relation.table.into()));
+        }
+        w.change(Some(&old), Some(&next))?;
+        w.invalidate_relation(owner.oid)
+    }
+
+    pub fn rename_rule(&self, relation: TableName<'_>, name: &str, new: &str) -> Result<(), Error> {
+        check_name(new)?;
+        if new == crate::view::RETURN {
+            return Err(Error::ReservedRuleName(relation.table.into()));
+        }
+        self.alter_rule(relation, name, |rule| {
+            rule.rulename = new.into();
+            Ok(())
+        })
+    }
+
+    pub fn set_rule_mode(&self, relation: TableName<'_>, name: &str, mode: sql_types::postgres::RuleMode) -> Result<(), Error> {
+        self.alter_rule(relation, name, |rule| {
+            rule.ev_enabled = mode.code().into();
+            Ok(())
+        })
+    }
+
+    pub fn drop_rule(&self, relation: TableName<'_>, name: &str, behavior: DropBehavior) -> Result<(), Error> {
+        let owner = self.lock_definition(relation, &["v", "r", "p"], ObjectLockMode::AccessExclusive)?;
         let rule = self
             .writer()
             .read
             .rewrite_rule(owner.oid, name)?
             .ok_or_else(|| Error::MissingRule(name.into(), relation.table.into()))?;
-        self.dependency_closure(&[ObjectAddress::rule(rule.oid)], DropBehavior::Restrict)?
+        self.dependency_closure(&[ObjectAddress::rule(rule.oid)], behavior)?
             .apply()
     }
 }

@@ -26,6 +26,7 @@ pub(super) fn drop_rule(
     owner: TableName<'_>,
     name: &str,
     if_exists: bool,
+    behavior: ::ddl::DropBehavior,
     notices: &mut Notices,
 ) -> error::Result<()> {
     use sql_error::SqlState;
@@ -41,7 +42,7 @@ pub(super) fn drop_rule(
         }
         return missing_object("relation", owner.table, SqlState::UNDEFINED_TABLE, if_exists, notices);
     };
-    match ddl.drop_rule(relation.name(), name) {
+    match ddl.drop_rule(relation.name(), name, behavior) {
         Err(error)
             if if_exists && matches!(error.find::<catalog::Error>(), Some(catalog::Error::MissingRule(..))) =>
         {

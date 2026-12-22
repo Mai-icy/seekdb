@@ -634,6 +634,22 @@ impl Session {
                 let resolver = self.instance.catalog()?.resolver(&snapshot).with_search_path(self.search_path());
                 let owner = table_name(owner)?;
                 match command {
+                    parser::RuleCommand::Select { replace, query } => {
+                        let relation = resolver.relation(owner)?.ok_or(catalog::Error::TableNotFound)?;
+                        if name != "_RETURN" || !relation.is_view() {
+                            return Err(sql_error::Diagnostic::error(sql_error::SqlState::INVALID_OBJECT_DEFINITION,
+                                "ON SELECT rule must be named \"_RETURN\" and target a view").into());
+                        }
+                        if !replace {
+                            return Err(catalog::Error::RuleExists(name.into(), owner.table.into()).into());
+                        }
+                        let access = self.read_access()?;
+                        let query = crate::QuerySource { node: query, source, settings: self.compile_settings() };
+                        let bound = crate::select::analyze_select(access.resolver()?, b"", query,
+                            crate::select::SelectPurpose::View, || Ok(&access))?;
+                        ddl.replace_select_rule(relation.name(), relation.oid(), *bound.query)?;
+                        "CREATE RULE"
+                    }
                     parser::RuleCommand::Create { replace, definition } => {
                         let relation = resolver.relation(owner)?.ok_or(catalog::Error::TableNotFound)?;
                         let owner = relation.name();
@@ -641,8 +657,18 @@ impl Session {
                         ddl.create_rule(owner, name, bound, replace)?;
                         "CREATE RULE"
                     }
-                    parser::RuleCommand::Drop { if_exists } => {
-                        rule::drop_rule(&ddl, resolver, owner, name, if_exists, notices)?;
+                    parser::RuleCommand::Rename(new) => {
+                        ddl.rename_rule(resolver.relation(owner)?.ok_or(catalog::Error::TableNotFound)?.name(), name, new)?;
+                        "ALTER RULE"
+                    }
+                    parser::RuleCommand::SetMode(mode) => {
+                        ddl.set_rule_mode(resolver.relation(owner)?.ok_or(catalog::Error::TableNotFound)?.name(), name, mode)?;
+                        "ALTER TABLE"
+                    }
+                    parser::RuleCommand::Drop { if_exists, cascade } => {
+                        use ::ddl::DropBehavior;
+                        let behavior = if cascade { DropBehavior::Cascade } else { DropBehavior::Restrict };
+                        rule::drop_rule(&ddl, resolver, owner, name, if_exists, behavior, notices)?;
                         "DROP RULE"
                     }
                 }

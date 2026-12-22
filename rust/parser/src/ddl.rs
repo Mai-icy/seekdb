@@ -1669,8 +1669,11 @@ pub(crate) fn drop_relations(node: &Node) -> &[Node] {
     }
 }
 pub enum RuleCommand<'a> {
+    Select { replace: bool, query: &'a Node },
     Create { replace: bool, definition: RuleSyntax<'a> },
-    Drop { if_exists: bool },
+    Drop { if_exists: bool, cascade: bool },
+    Rename(&'a str),
+    SetMode(sql_types::postgres::RuleMode),
 }
 
 pub struct RuleSyntax<'a> {
@@ -2243,7 +2246,20 @@ impl Node {
         }
         let owner = TableNameSyntax::from_relation(&self.children[0]);
         let event = match self.value & 7 {
-            0 => return Some((owner, RuleCommand::Drop { if_exists: self.value & 32 != 0 })),
+            0 => return Some((owner, RuleCommand::Drop { if_exists: self.value & 32 != 0, cascade: self.value & 64 != 0 })),
+            5 => return Some((owner, RuleCommand::Rename(std::str::from_utf8(self.children.get(1)?.as_text()).ok()?))),
+            6 => {
+                use sql_types::postgres::RuleMode;
+                let mode = match self.value >> 3 {
+                    0 => RuleMode::Disabled,
+                    1 => RuleMode::Always,
+                    2 => RuleMode::Replica,
+                    3 => RuleMode::Origin,
+                    _ => return None,
+                };
+                return Some((owner, RuleCommand::SetMode(mode)));
+            }
+            1 => return Some((owner, RuleCommand::Select { replace: self.value & 16 != 0, query: self.children.get(1)? })),
             2 => RuleEvent::Update,
             3 => RuleEvent::Insert,
             4 => RuleEvent::Delete,

@@ -54,7 +54,7 @@ pub(crate) fn dependencies(rule: &Rewrite, refs: &References) -> Result<Vec<Depe
 
 impl Reader<'_> {
     pub(crate) fn rule_definition(self, rule: &Rewrite) -> Result<(Definition, References)> {
-        if rule.ev_enabled != "O" {
+        if !matches!(rule.ev_enabled.as_str(), "O" | "D" | "A" | "R") {
             return Err(Error::InvalidCatalog);
         }
         let event = match rule.ev_type.as_str() {

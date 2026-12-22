@@ -533,7 +533,7 @@ impl<'n> ResolvedRelation<'_, 'n> {
             return Ok(false);
         }
         let rules = self.reader.children::<Rewrite>(Rewrite::RELATION_NAME_INDEX, self.oid())?;
-        Ok(rules.iter().any(|rule| rule.ev_type != "1"))
+        Ok(rules.iter().any(|rule| rule.ev_type != "1" && matches!(rule.ev_enabled.as_str(), "O" | "A")))
     }
 
     pub fn write_rules(&self, event: sql_types::postgres::RuleEvent) -> Result<Vec<crate::WriteRule>> {
@@ -541,7 +541,7 @@ impl<'n> ResolvedRelation<'_, 'n> {
             return Ok(Vec::new());
         }
         let mut rules = self.reader.children::<Rewrite>(Rewrite::RELATION_NAME_INDEX, self.oid())?;
-        rules.retain(|rule| rule.ev_type == event.code());
+        rules.retain(|rule| rule.ev_type == event.code() && matches!(rule.ev_enabled.as_str(), "O" | "A"));
         rules.sort_unstable_by(|a, b| a.rulename.cmp(&b.rulename));
         rules.iter().map(|rule| self.reader.write_rule(rule, &self.class)).collect()
     }

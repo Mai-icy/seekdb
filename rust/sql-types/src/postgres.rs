@@ -20,6 +20,26 @@ use std::cmp::Ordering;
 pub mod builtins;
 pub mod acl;
 
+/// Firing modes stored in pg_rewrite.ev_enabled.
+#[derive(Clone, Copy)]
+pub enum RuleMode {
+    Origin,
+    Replica,
+    Always,
+    Disabled,
+}
+
+impl RuleMode {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Origin => "O",
+            Self::Replica => "R",
+            Self::Always => "A",
+            Self::Disabled => "D",
+        }
+    }
+}
+
 /// DML events stored as command codes in pg_rewrite.ev_type.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum RuleEvent {

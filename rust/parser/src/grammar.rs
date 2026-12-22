@@ -2876,6 +2876,11 @@ peg::parser! {
             / enabled(mode.postgres) kw("drop") kind:support_kind() name:relation_name() behavior:drop_behavior() {?
                 Ok(Node::new(Kind::PgSupportDrop, vec![Node::relation(name)?]).text(kind).value(behavior))
             }
+            / enabled(mode.postgres) kw("create") replace:(kw("or") kw("replace"))? kw("rule") name:dotted_ident()
+              kw("as") kw("on") kw("select") kw("to") owner:relation_name() kw("do") kw("instead") query:select(0) {?
+                Ok(Node::new(Kind::PgRule, vec![Node::relation(owner)?, query]).text(name.text)
+                    .value(1 | ((replace.is_some() as u64) << 4)))
+            }
             / enabled(mode.postgres) kw("create") replace:(kw("or") kw("replace"))? kw("rule") name:dotted_ident() kw("as") kw("on")
               event:(kw("insert") { 3 } / kw("update") { 2 } / kw("delete") { 4 })
               kw("to") owner:relation_name() condition:(kw("where") e:expr(0) {e})? kw("do")
@@ -2884,8 +2889,18 @@ peg::parser! {
                 children.extend(action);
                 Ok(Node::new(Kind::PgRule, children).text(name.text).value(event | instead | ((replace.is_some() as u64) << 4)))
             }
-            / enabled(mode.postgres) kw("drop") kw("rule") exists:if_exists()? name:dotted_ident() kw("on") owner:relation_name() {?
-                Ok(Node::new(Kind::PgRule, vec![Node::relation(owner)?]).text(name.text).value((exists.is_some() as u64) << 5))
+            / enabled(mode.postgres) kw("drop") kw("rule") exists:if_exists()? name:dotted_ident() kw("on") owner:relation_name() behavior:drop_behavior() {?
+                Ok(Node::new(Kind::PgRule, vec![Node::relation(owner)?]).text(name.text)
+                    .value(((exists.is_some() as u64) << 5) | (behavior << 5)))
+            }
+            / enabled(mode.postgres) kw("alter") kw("rule") name:dotted_ident() kw("on") owner:relation_name()
+              kw("rename") kw("to") new:dotted_ident() {?
+                Ok(Node::new(Kind::PgRule, vec![Node::relation(owner)?, Node::name(new)]).text(name.text).value(5))
+            }
+            / enabled(mode.postgres) kw("alter") kw("table") kw("only")? owner:relation_name()
+              action:(kw("disable") { 0 } / kw("enable") kw("always") { 1 } / kw("enable") kw("replica") { 2 } / kw("enable") { 3 })
+              kw("rule") name:dotted_ident() {?
+                Ok(Node::new(Kind::PgRule, vec![Node::relation(owner)?]).text(name.text).value(6 | action << 3))
             }
             / enabled(mode.postgres) kw("do") (kw("language") kw("plpgsql"))? body:sql_body() {
                 body.with_kind(Kind::PgDo)

@@ -38,6 +38,10 @@ impl<S: catalog_storage::SchemaChange> Ddl<'_, S> {
         self.execute(|catalog| Ok(catalog.stage_alter_view(name, change)?))
     }
 
+    pub fn replace_select_rule(&self, name: TableName<'_>, owner: catalog::Oid, query: query::Query<'_>) -> error::Result<()> {
+        self.execute(|catalog| Ok(catalog.replace_select_rule(name, owner, query)?))
+    }
+
     pub fn create_rule(
         &self,
         relation: TableName<'_>,
@@ -48,8 +52,16 @@ impl<S: catalog_storage::SchemaChange> Ddl<'_, S> {
         self.execute(|catalog| Ok(catalog.stage_rule(relation, rule, definition, replace)?))
     }
 
-    pub fn drop_rule(&self, relation: TableName<'_>, rule: &str) -> error::Result<()> {
-        self.execute(|catalog| Ok(catalog.drop_rule(relation, rule)?))
+    pub fn rename_rule(&self, relation: TableName<'_>, rule: &str, new: &str) -> error::Result<()> {
+        self.execute(|catalog| Ok(catalog.rename_rule(relation, rule, new)?))
+    }
+
+    pub fn set_rule_mode(&self, relation: TableName<'_>, rule: &str, mode: sql_types::postgres::RuleMode) -> error::Result<()> {
+        self.execute(|catalog| Ok(catalog.set_rule_mode(relation, rule, mode)?))
+    }
+
+    pub fn drop_rule(&self, relation: TableName<'_>, rule: &str, behavior: DropBehavior) -> error::Result<()> {
+        self.execute(|catalog| Ok(catalog.drop_rule(relation, rule, behavior)?))
     }
 
     pub fn drop_views(

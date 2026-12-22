@@ -58,6 +58,21 @@ impl CatalogEdit<'_> {
         replace: bool,
         options: &[crate::RelationOption<'_>],
     ) -> Result<Option<RecordChange>, Error> {
+        self.store_view(name, query, replace, options, None)
+    }
+
+    pub fn replace_select_rule(&self, name: TableName<'_>, owner: Oid, query: Query<'_>) -> Result<(), Error> {
+        self.store_view(name, query, true, &[], Some(owner)).map(|_| ())
+    }
+
+    fn store_view(
+        &self,
+        name: TableName<'_>,
+        query: Query<'_>,
+        replace: bool,
+        options: &[crate::RelationOption<'_>],
+        select_rule: Option<Oid>,
+    ) -> Result<Option<RecordChange>, Error> {
         let w = self.writer();
         let previous = match self.require_vacant_table(name) {
             Ok(()) => None,
@@ -91,7 +106,13 @@ impl CatalogEdit<'_> {
         if temporary_schema(name.schema) {
             class.relpersistence = "t".into();
         }
-        class.reloptions = super::options::apply(None, options)?;
+        if let Some(expected) = select_rule {
+            if previous.is_none() || class.oid != expected || class.relnatts as usize != query.projection.len() {
+                return Err(Error::UnsupportedView);
+            }
+        } else {
+            class.reloptions = super::options::apply(None, options)?;
+        }
         if class.view_check_value().is_some() {
             crate::ViewMapping::validate_check(&query)?;
         }
