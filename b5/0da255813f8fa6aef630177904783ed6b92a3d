@@ -1,0 +1,21 @@
+tests/pgtest/cases/dml/r/enum_predicates.result
+  s_db06429e115975::t_32c3c3e4c93251 20-33,47-50
+tests/pgtest/cases/dml/t/enum_predicates.test
+  s_db06429e115975::t_f8ba4f23eedc92 20-24,42-45,47-57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "b50da255813f8fa6aef630177904783ed6b92a3d",
+  "prompts": {},
+  "sessions": {
+    "s_db06429e115975": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29bbf-c0df-7462-b2c4-bad93dd51b3d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}
