@@ -31,6 +31,7 @@ struct Command {
     target: crate::CompiledWrite<crate::rows::BindingId>,
     children: Vec<crate::CompiledWrite<crate::rows::BindingId>>,
     can_set_tag: bool,
+    output: Option<crate::write::Output>,
     uses_input: bool,
 }
 
@@ -52,8 +53,10 @@ impl WritePlan {
         write: crate::WriteSource<'_>,
         types: crate::catalog::Parameters<'_>,
     ) -> error::Result<Self> {
+        let (node, returning) = write.node.split_returning();
+        let write = crate::WriteSource { node, ..write };
         let Some(query) = write.node.insert_select() else {
-            return Self::compile_commands(access, write, types);
+            return Self::compile_commands(access, write, types, returning);
         };
         let source = super::compile_read(access, crate::QuerySource {
             node: query, source: write.source, settings: write.settings,
@@ -85,7 +88,7 @@ impl WritePlan {
             }
         }
         let mut plan = Self::compile_commands(access, crate::WriteSource { node: &node, ..write },
-            crate::catalog::Parameters::Prepared(&types))?;
+            crate::catalog::Parameters::Prepared(&types), returning)?;
         plan.source = Some(source);
         Ok(plan)
     }
@@ -94,13 +97,19 @@ impl WritePlan {
         access: &Access<'_>,
         write: crate::WriteSource<'_>,
         types: crate::catalog::Parameters<'_>,
+        returning: Option<&parser::Node>,
     ) -> error::Result<Self> {
         let target = binding::write_target(write.node).ok_or_else(sql_error::unsupported)?;
         let mut family = Vec::new();
         let recurse = !target.source.only && !matches!(target.kind, crate::WriteKind::Insert);
-        let (statement, input_types) = crate::write::analyze_write(access.resolver()?, write, types, |name, kind| {
+        let (mut statement, input_types) = crate::write::analyze_write(access.resolver()?, write, types, |name, kind| {
             access.write_target(name, kind, recurse.then_some(&mut family))
         })?;
+        if let Some(node) = returning {
+            if !family.is_empty() { return Err(sql_error::unsupported()); }
+            let target = statement.target_mut().ok_or_else(sql_error::unsupported)?;
+            target.data.bind_returning(access.resolver()?, node, write)?;
+        }
         // Expansion can insert an original write ahead of its actions but
         // preserves the relative order of all auxiliary reads.
         let mut reads = std::collections::VecDeque::new();
@@ -111,7 +120,7 @@ impl WritePlan {
         )?;
         let mut commands = Vec::with_capacity(products.len());
         for product in products {
-            let (product, bound) = match product.into_write() {
+            let (mut product, bound) = match product.into_write() {
                 Ok(parts) => parts,
                 Err(tree) => {
                     let read = reads.pop_front().ok_or(catalog::Error::InvalidCatalog)?;
@@ -120,6 +129,7 @@ impl WritePlan {
                 }
             };
             let uses_input = product.data.uses_input;
+            let output = product.data.plan_returning(access.resolver()?)?;
             let root = crate::write::plan_write(access.resolver()?, *product.data, bound, product.exclusions)?;
             // Bind against each physical layout before writing anything. Child
             // columns need not share the parent's IDs, order, or primary key.
@@ -141,9 +151,21 @@ impl WritePlan {
                     children.push(plan);
                 }
             }
-            commands.push(Product::Write(Command { target: root, children, uses_input, can_set_tag: product.can_set_tag }));
+            commands.push(Product::Write(Command { target: root, output, children, uses_input, can_set_tag: product.can_set_tag }));
         }
-        Ok(Self { commands, source: None, kind: target.kind, input_types })
+        let result = Self { commands, source: None, kind: target.kind, input_types };
+        if returning.is_some() && result.output().is_none() {
+            return Err(sql_error::Diagnostic::error(sql_error::SqlState::FEATURE_NOT_SUPPORTED,
+                "cannot perform a write with RETURNING without a matching INSTEAD rule with RETURNING").into());
+        }
+        Ok(result)
+    }
+
+    pub(super) fn output(&self) -> Option<&crate::write::Output> {
+        self.commands.iter().find_map(|p| match p {
+            Product::Write(command) => command.output.as_ref(),
+            Product::Read(_) => None,
+        })
     }
 
     pub(super) fn parameter_types(&self, count: usize) -> Vec<Option<sql_types::SqlType>> {
@@ -170,14 +192,14 @@ impl Command {
     ) -> error::Result<u64> {
         let (source, parameters) = if self.uses_input { input } else { (None, &[][..]) };
         let Some(source) = source else {
-            return self.target.execute_with_access(Some(access), writer, table, parameters, eval, control)
+            return self.target.execute_with_access(Some(access), self.output.as_ref(), writer, table, parameters, eval, control)
                 .map(|counts| self.target.affected(counts));
         };
         let mut changed = 0;
         source.execute(parameters, access, control, eval, |mut batches| {
             while let Some(batch) = batches.next_batch(std::num::NonZeroUsize::new(64).unwrap())? {
                 for row in batch {
-                    let counts = self.target.execute_with_access(Some(access), writer, table, &row, eval, control)?;
+                    let counts = self.target.execute_with_access(Some(access), self.output.as_ref(), writer, table, &row, eval, control)?;
                     changed += self.target.affected(counts);
                 }
             }
@@ -228,12 +250,16 @@ impl Session {
         &mut self,
         write: crate::WriteSource<'_>,
         prepared: Option<(&super::PreparedMetadata, &[ScalarValue])>,
+        emit: &mut impl FnMut(&[crate::SelectColumn], Vec<Vec<ScalarValue>>, super::ObjectNames<'_>) -> error::Result<()>,
     ) -> error::Result<Reply> {
         let implicit = self.autocommit() && self.active.is_none();
-        let (reply, changes) = self.with_statement(implicit, |session, access, writer, control, pending| {
+        let (reply, changes, output) = self.with_statement(implicit, |session, access, writer, control, pending| {
             session.execute_write(access, writer, control, pending, write, super::execution_parameters(prepared))
         })?;
         self.publish_settings(changes);
+        if let Some((columns, rows)) = output {
+            emit(&columns, rows, super::ObjectNames(None))?;
+        }
         Ok(reply)
     }
 
@@ -279,7 +305,7 @@ impl Session {
         pending: &mut crate::rows::DeferredChecks,
         write: crate::WriteSource<'_>,
         (types, parameters): (crate::catalog::Parameters<'_>, &[ScalarValue]),
-    ) -> error::Result<(Reply, Option<Box<variables::SessionSettings>>)> {
+    ) -> error::Result<(Reply, Option<Box<variables::SessionSettings>>, Option<super::QueryRows>)> {
         let checks = std::cell::RefCell::new(crate::rows::DeferredChecks::default());
         let functions = super::functions::Calls::new(self, access).with_checks(&checks);
         let plan = WritePlan::compile(access, write, types);
@@ -366,7 +392,8 @@ impl Session {
         }
         let settings = functions.changes();
         pending.append(checks.into_inner());
-        Ok((Reply::Command(tag, Some(changed)), settings))
+        let output = plan.output().map(|out| (out.columns.clone(), out.rows.take()));
+        Ok((Reply::Command(tag, Some(changed)), settings, output))
     }
 
     /// Drain referential actions breadth first. All effects belong to the

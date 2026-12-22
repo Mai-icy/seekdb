@@ -172,6 +172,7 @@ impl Writer<'_> {
 pub(crate) struct StatementRows<'w, 'a> {
     writer: &'w mut Writer<'a>,
     view: Option<(&'w [crate::write::ViewCheck], scalar::EvalContext<'w>)>,
+    pub(crate) returning: Option<(&'w crate::write::Output, scalar::EvalContext<'w>)>,
 }
 
 impl<'a> Writer<'a> {
@@ -180,11 +181,11 @@ impl<'a> Writer<'a> {
         checks: &'w [crate::write::ViewCheck],
         eval: scalar::EvalContext<'w>,
     ) -> StatementRows<'w, 'a> {
-        StatementRows { writer: self, view: (!checks.is_empty()).then_some((checks, eval)) }
+        StatementRows { writer: self, returning: None, view: (!checks.is_empty()).then_some((checks, eval)) }
     }
 
     pub(crate) fn direct(&mut self) -> StatementRows<'_, 'a> {
-        StatementRows { writer: self, view: None }
+        StatementRows { writer: self, returning: None, view: None }
     }
 }
 
@@ -256,7 +257,11 @@ impl StatementWriter for StatementRows<'_, '_> {
         self.writer.rows
             .insert(storage.leaf()?, row)
             .map_err(|error| crate::diagnostic::write_failure(&self.writer.details, self.writer.date_style, error, storage, row))?;
-        self.check_view(storage, row)
+        self.check_view(storage, row)?;
+        if let Some((out, eval)) = self.returning {
+            out.capture(&storage.parent_values(row)?, eval)?;
+        }
+        Ok(())
     }
 
     fn delete(&mut self, storage: &Relation, row: &[ScalarValue]) -> error::Result<bool> {
@@ -271,8 +276,11 @@ impl StatementWriter for StatementRows<'_, '_> {
         self.writer.references.record(Some(row), None)?;
         self.writer.rows
             .delete(storage.leaf()?, &values)
-            .map(|_| true)
-            .map_err(|e| crate::diagnostic::write_failure(&self.writer.details, self.writer.date_style, e, storage, &values))
+            .map_err(|e| crate::diagnostic::write_failure(&self.writer.details, self.writer.date_style, e, storage, &values))?;
+        if let Some((out, eval)) = self.returning {
+            out.capture(row, eval)?;
+        }
+        Ok(true)
     }
 
     fn update(
@@ -321,6 +329,9 @@ impl StatementWriter for StatementRows<'_, '_> {
                 .map_err(|error| crate::diagnostic::write_failure(&self.writer.details, self.writer.date_style, error, source, after))?;
         }
         self.check_view(dest, after)?;
+        if let Some((out, eval)) = self.returning {
+            out.capture(&dest.parent_values(after)?, eval)?;
+        }
         self.writer.capture_old(old)?;
         if self.writer.row_actions.iter().any(|action| !action.before) {
             let new = dest.parent_values(after)?;

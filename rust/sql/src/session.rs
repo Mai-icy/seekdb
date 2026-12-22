@@ -386,12 +386,9 @@ impl Session {
                 let access = self.read_access()?;
                 let mut types = supplied.to_vec();
                 types.resize(count, None);
-                (
-                    write::WritePlan::compile(&access, write, Parameters::Prepared(&types))
-                        .map_err(|err| parsed.locate(err))?
-                        .parameter_types(count),
-                    Vec::new(),
-                )
+                let plan = write::WritePlan::compile(&access, write, Parameters::Prepared(&types))
+                    .map_err(|err| parsed.locate(err))?;
+                (plan.parameter_types(count), plan.output().map(|out| out.columns.clone()).unwrap_or_default())
             }
             _ => return Err(sql_error::unsupported()),
         };
@@ -577,7 +574,7 @@ impl Session {
                     }
                     Statement::Write(write) => {
                         self.mode_fixed = true;
-                        self.write(write, Some((&statement.metadata, &values)))
+                        self.write(write, Some((&statement.metadata, &values)), &mut emit)
                             .map_err(|err| parsed.locate(err))
                     }
                     _ => Err(sql_error::unsupported()),
@@ -670,7 +667,7 @@ impl Session {
                 .map_err(|err| parsed.locate(err)),
             Statement::Write(write) => {
                 self.mode_fixed = true;
-                self.write(write, prepared)
+                self.write(write, prepared, &mut emit)
                     .map_err(|err| parsed.locate(err))
             }
             _ => Err(sql_error::unsupported()),

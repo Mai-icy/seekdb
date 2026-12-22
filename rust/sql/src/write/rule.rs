@@ -291,6 +291,11 @@ pub(crate) fn fire_rule(
     let checks = super::prepare_target(resolver, &table, &mut action, overriding)?;
     let mut next = super::statement(table, checks, action, width);
     let target = &mut next.target_mut().ok_or(catalog::Error::InvalidCatalog)?.data;
+    if let Some(returning) = &parent.returning {
+        if !rule.returning.is_empty() {
+            target.returning = Some(returning.replace(&parent.table, &rule.returning)?);
+        }
+    }
     (target.inputs, target.uses_input) = event_inputs(access, parent, write, condition, &references)?;
     if let Some(plan) = query {
         target.inputs.push(Arc::new(Input::Query(Box::new(plan))));

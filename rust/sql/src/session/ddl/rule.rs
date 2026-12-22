@@ -85,6 +85,7 @@ impl Session {
             .transpose()?;
         let images = DmlRuleScope::new(&source, event, context)?.query_images();
         let queries = syntax.actions.iter().map(|node| {
+            let (node, _) = node.split_returning();
             if node.as_query().is_some() {
                 Some(images.expand_query(node))
             } else {
@@ -95,6 +96,7 @@ impl Session {
         let mut actions = Vec::new();
         let mut targets = Vec::new();
         for (node, select) in syntax.actions.iter().zip(&queries) {
+            let (node, returning) = node.split_returning();
             if node.as_query().is_some() {
                 let tree = bind_source(resolver, select.as_ref().ok_or_else(sql_error::unsupported)?, sql, images.context(context))?;
                 actions.push(query::BoundStatement::Query(tree));
@@ -133,9 +135,17 @@ impl Session {
                 target.bind(node, sql, context, &catalog)?.ok_or_else(sql_error::unsupported)?
             };
             crate::write::validate_assignments(&table, &statement)?;
+            let returning = if let Some(projection) = returning {
+                let result = crate::write::Returning::bind(resolver, &table, name.table.as_bytes(), projection, sql, settings)?;
+                result.validate_shape(&source)?;
+                result.expressions
+            } else {
+                Vec::new()
+            };
             targets.push(name);
             actions.push(statement.with_target(ActionTarget {
                 oid: table.id,
+                returning,
                 only: target.source.only,
                 overriding: node.identity_override().map(|kind| match kind {
                     parser::IdentityOverride::System => Overriding::System,

@@ -70,6 +70,20 @@ impl CatalogEdit<'_> {
         if previous.is_some() && !replace {
             return Err(Error::RuleExists(name.into(), relation.table.into()));
         }
+        let returning = writes.iter().filter(|target| !target.returning.is_empty()).count();
+        if returning != 0 {
+            if returning > 1 || !instead || body.condition.is_some() {
+                return Err(Error::UnsupportedView);
+            }
+            for other in w.read.children::<Rewrite>(Rewrite::RELATION_NAME_INDEX, owner.oid)? {
+                if other.ev_type == event.code() && other.rulename != name {
+                    let (definition, _) = w.read.rule_definition(&other)?;
+                    if definition.actions.iter().any(|a| a.target().is_some_and(|t| !t.returning.is_empty())) {
+                        return Err(Error::UnsupportedView);
+                    }
+                }
+            }
+        }
         for (name, action) in targets.into_iter().zip(writes) {
             let target = self.lock_definition(name, &["r", "p", "v"], ObjectLockMode::RowExclusive)?;
             if action.oid != target.oid

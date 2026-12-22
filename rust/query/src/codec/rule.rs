@@ -33,6 +33,7 @@ pub struct ActionTarget {
     pub oid: Oid,
     pub only: bool,
     pub overriding: Option<Overriding>,
+    pub returning: Vec<Expr>,
 }
 
 pub struct Definition<'sql> {
@@ -141,6 +142,14 @@ impl Definition<'_> {
                 BoundStatement::Insert { .. } => Slot::Output(0),
                 _ => Slot::Base(target),
             };
+            // RETURNING sees the final target row even for an INSERT.
+            if let Some(options) = action.target_mut() {
+                let saved = std::mem::replace(&mut cx.levels[0].slots[0], Slot::Base(target));
+                for expr in &mut options.returning {
+                    cx.expr(expr)?;
+                }
+                cx.levels[0].slots[0] = saved;
+            }
             let rows = match action {
                 BoundStatement::Query(_) => return Err(Error::InvalidDefinition),
                 BoundStatement::Insert { rows, .. } => {

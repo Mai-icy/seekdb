@@ -780,3 +780,52 @@ fn auxiliary_reads_run_in_order_and_failure_rolls_back_the_event() {
     ids(&mut s, "dst", &[1,2]);
     run(&mut s, "SELECT pg_get_ruledef(oid, true) FROM pg_rewrite WHERE rulename='r'");
 }
+
+#[test]
+fn returning_uses_stored_rows_and_the_replacement_projection() {
+    let dir = tempfile::tempdir().unwrap();
+    let ints = |values: &[i32]| values.iter().copied().map(ScalarValue::integer).collect::<Vec<_>>();
+    {
+        let mut s = session(dir.path(), false);
+        run(&mut s, "CREATE TABLE sink(id INT PRIMARY KEY, n INT DEFAULT 9)");
+        let rows = query(&mut s, "INSERT INTO sink(id) VALUES (1),(2) RETURNING *").unwrap();
+        assert_eq!(rows, vec![ints(&[1,9]), ints(&[2,9])]);
+        assert_eq!(query(&mut s, "UPDATE sink SET n = n+1 WHERE id=1 RETURNING n, id").unwrap(), vec![ints(&[10,1])]);
+        assert_eq!(query(&mut s, "DELETE FROM sink WHERE id=2 RETURNING n").unwrap(), vec![ints(&[9])]);
+        run(&mut s, "CREATE VIEW v AS SELECT id, n FROM sink");
+        run(&mut s, "CREATE RULE r AS ON INSERT TO v DO INSTEAD INSERT INTO sink AS out_row(id) VALUES (NEW.id) RETURNING out_row.id, out_row.n + 1");
+        run(&mut s, "ALTER TABLE sink RENAME COLUMN n TO amount");
+    }
+    let mut s = session(dir.path(), true);
+    let sql = b"INSERT INTO v(id) VALUES ($1) RETURNING n + 2 AS result, id";
+    let metadata = s.describe_prepared(sql, &[]).unwrap();
+    assert_eq!(metadata.columns.len(), 2);
+    let values = ints(&[3]);
+    let mut rows = Vec::new();
+    let reply = s.query(sql, Some((&metadata, &values)), false, |_, batch, _| { rows.extend(batch); Ok(()) }).unwrap();
+    assert!(matches!(reply, Reply::Command("INSERT", Some(1))));
+    assert_eq!(rows, vec![ints(&[12,3])]);
+    run(&mut s, "SELECT pg_get_ruledef(oid, true) FROM pg_rewrite WHERE rulename='r'");
+    assert!(query(&mut s, "CREATE RULE more AS ON INSERT TO v DO INSTEAD INSERT INTO sink VALUES (NEW.*) RETURNING *").is_err());
+    assert!(query(&mut s, "CREATE RULE also_rule AS ON INSERT TO v DO ALSO INSERT INTO sink VALUES (NEW.*) RETURNING *").is_err());
+    run(&mut s, "CREATE OR REPLACE RULE r AS ON INSERT TO v DO INSTEAD NOTHING");
+    assert!(query(&mut s, "INSERT INTO v(id) VALUES (4) RETURNING *").is_err());
+    ids(&mut s, "sink", &[1,3]);
+}
+
+#[test]
+fn returning_rejects_unauthorized_columns_and_rolls_back_expression_errors() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut s = session(dir.path(), false);
+    run(&mut s, "CREATE TABLE dst(id INT PRIMARY KEY, secret INT DEFAULT 7)");
+    run(&mut s, "CREATE ROLE writer");
+    run(&mut s, "GRANT INSERT ON dst TO writer");
+    run(&mut s, "GRANT SELECT(id) ON dst TO writer");
+    run(&mut s, "SET ROLE writer");
+    assert!(query(&mut s, "INSERT INTO dst(id) VALUES (1) RETURNING secret").is_err());
+    let rows = query(&mut s, "INSERT INTO dst(id) VALUES (2) RETURNING id").unwrap();
+    assert_eq!(rows, vec![vec![ScalarValue::integer(2)]]);
+    run(&mut s, "RESET ROLE");
+    assert!(query(&mut s, "INSERT INTO dst(id) VALUES (3),(0) RETURNING 10 / id").is_err());
+    ids(&mut s, "dst", &[2]);
+}

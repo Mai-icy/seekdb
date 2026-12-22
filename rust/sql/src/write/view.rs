@@ -25,7 +25,7 @@ pub(crate) struct WriteView {
     name: String,
     check: Option<catalog::ViewCheckOption>,
     pub metadata: Table,
-    mapping: catalog::ViewMapping,
+    pub(super) mapping: catalog::ViewMapping,
     defaults: Vec<(usize, Expr)>,
     access: Option<catalog::ColumnAccess>,
 }

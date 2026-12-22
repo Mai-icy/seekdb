@@ -1150,6 +1150,34 @@ impl Node {
 }
 
 impl Node {
+    /// Keep RETURNING separate from the modification's input namespace.
+    pub(crate) fn with_returning(self, projection: Vec<Node>) -> Result<Self, &'static str> {
+        let target = if self.kind == Kind::Insert {
+            crate::query::insert_target(&self)
+        } else {
+            crate::query::query_sources(&self).first().ok_or("missing write target")?
+        };
+        let mut target = target.copy_subtree();
+        if self.kind == Kind::Insert && !self.as_text().is_empty() {
+            let alias = Self::new(Kind::Ident, vec![]).bytes(self.as_text().to_vec());
+            target.children.push(Self::new(Kind::TableAlias, vec![alias]));
+        }
+        let query = Self::select(Box::new(Select {
+            projection,
+            from: vec![target],
+            ..Default::default()
+        }))?;
+        Ok(Self::new(Kind::PgReturning, vec![self, query]))
+    }
+
+    pub fn split_returning(&self) -> (&Self, Option<&Self>) {
+        if self.kind == Kind::PgReturning {
+            (&self.children[0], Some(&self.children[1]))
+        } else {
+            (self, None)
+        }
+    }
+
     /// Expand OLD.* and NEW.* without flattening the rest of the SELECT.
     pub fn expand_rule_projection<'a>(&self, fields: impl Fn(&[u8]) -> Option<Vec<&'a [u8]>>) -> Self {
         let mut query = self.copy_subtree();

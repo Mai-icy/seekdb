@@ -21,6 +21,8 @@ use crate::{catalog::Snapshot, TableReference, WriteSource};
 
 mod view;
 mod rule;
+mod returning;
+pub(crate) use returning::{Output, Returning};
 pub(crate) use rule::{fire_rule, map_view_rule, ReadAction};
 pub(crate) use view::{WriteView, ViewCheck};
 
@@ -86,6 +88,7 @@ pub(crate) struct WriteTarget<T> {
     inputs: Vec<std::sync::Arc<rule::Input>>,
     parameters: usize,
     pub(crate) uses_input: bool,
+    pub(crate) returning: Option<Returning>,
 }
 
 type Statement<T> = rewrite::Statement<'static, Box<WriteTarget<T>>, catalog::RuleAction>;
@@ -101,7 +104,7 @@ fn statement<T>(
     }).collect();
     // A view rule may legitimately write back to its own base.
     let relation = table.views.last().map_or(table.catalog.id, |view| view.metadata.id);
-    let data = Box::new(WriteTarget { table, checks, inputs: Vec::new(), parameters, uses_input: true });
+    let data = Box::new(WriteTarget { table, checks, inputs: Vec::new(), parameters, uses_input: true, returning: None });
     write.with_target(rewrite::Target::new(relation, data, rules))
 }
 
@@ -345,16 +348,17 @@ impl<T> CompiledWrite<T> {
         &self, writer: &mut crate::rows::Writer<'_>, storage: &catalog::Relation, parameters: &[values::ScalarValue],
         eval: scalar::EvalContext<'_>, control: executor::ExecContext<'_>,
     ) -> error::Result<(u64, u64)> {
-        self.execute_with_access(None, writer, storage, parameters, eval, control)
+        self.execute_with_access(None, None, writer, storage, parameters, eval, control)
     }
 
     pub(crate) fn execute_with_access(
-        &self, access: Option<&crate::rows::Access<'_>>, writer: &mut crate::rows::Writer<'_>,
+        &self, access: Option<&crate::rows::Access<'_>>, output: Option<&Output>, writer: &mut crate::rows::Writer<'_>,
         storage: &catalog::Relation, parameters: &[values::ScalarValue],
         eval: scalar::EvalContext<'_>, control: executor::ExecContext<'_>,
     ) -> error::Result<(u64, u64)> {
         rule::execute(&self.inputs, access, parameters, writer, eval, control, &|writer, parameters| {
             let mut rows = writer.statement(&self.checks, eval);
+            rows.returning = output.map(|out| (out, eval));
             executor::execute_write(&self.operation, parameters, &mut rows, storage, eval, control)
         })
     }

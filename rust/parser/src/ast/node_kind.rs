@@ -353,6 +353,7 @@ pub enum NodeKind {
     PgSetAuthorization,
     PgOwner,
     PgIntoTable,
+    PgReturning,
     PgRule,
     PgSupportCreate,
     PgSupportMove,
