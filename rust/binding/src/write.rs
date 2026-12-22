@@ -14,19 +14,15 @@
 
 use parser::{query::NamedTable, Node, NodeKind};
 
-use query::{Assignment, AssignmentValue, BoundParameter, BoundWrite, Expr};
+use query::{Assignment, AssignmentValue, BoundParameter, BoundStatement, Expr};
 use sql_types::postgres::Oid;
 use crate::type_rules::bind_assignment;
 use crate::{
-    BoundInsertSource, Predicate, BoundStatement, CatalogSnapshot, InsertRow, ParameterFacts,
+    BoundInsertSource, Predicate, PendingWrite, CatalogSnapshot, InsertRow, ParameterFacts,
     StatementContext,
 };
 
-pub enum WriteKind {
-    Insert,
-    Update,
-    Delete,
-}
+pub use query::WriteKind;
 
 pub struct WriteTarget<'sql> {
     pub source: NamedTable<'sql>,
@@ -112,20 +108,20 @@ impl WriteTarget<'_> {
         sql: &'sql [u8],
         context: StatementContext<'sql>,
         catalog: &C,
-    ) -> error::Result<Option<BoundWrite>> {
+    ) -> error::Result<Option<BoundStatement<'static>>> {
         let expanded = match (context.query.rule, &self.kind) {
             (Some(rule), WriteKind::Insert) => rule.expand_insert(node)?,
             _ => None,
         };
         let node = expanded.as_ref().unwrap_or(node);
-        let Some(mut bound) = crate::bind_statement(node, sql, context, catalog)
+        let Some(mut bound) = crate::bind_pending_write(node, sql, context, catalog)
             .and_then(|bound| self.finish(bound, catalog))
             .map_err(crate::namespace::finish_lookup)?
         else {
             return Ok(None);
         };
         if let Some(builtins) = catalog.builtins() {
-            if let BoundWrite::Update { filter, .. } | BoundWrite::Delete { filter } = &mut bound {
+            if let BoundStatement::Update { filter, .. } | BoundStatement::Delete { filter, .. } = &mut bound {
                 for test in filter {
                     if let Predicate::Truth(expr) = test {
                         if matches!(expr, Expr::Parameter(BoundParameter::Prepare { sql_type: None, .. })) {
@@ -143,9 +139,9 @@ impl WriteTarget<'_> {
 
     fn finish(
         &self,
-        bound: Option<BoundStatement<'_>>,
+        bound: Option<PendingWrite<'_>>,
         catalog: &impl CatalogSnapshot,
-    ) -> error::Result<Option<BoundWrite>> {
+    ) -> error::Result<Option<BoundStatement<'static>>> {
         let Some(bound) = bound else { return Ok(None) };
         let filter = |filter: Option<Vec<Predicate>>| match filter {
             Some(filter) => Some(filter),
@@ -153,7 +149,7 @@ impl WriteTarget<'_> {
             None => Some(Vec::new()),
         };
         Ok(Some(match bound {
-            BoundStatement::Insert(insert) if insert.duplicate_update.is_none() => {
+            PendingWrite::Insert(insert) if insert.duplicate_update.is_none() => {
                 let Some(BoundInsertSource::Rows(input)) = insert.source else {
                     return Ok(None);
                 };
@@ -172,9 +168,9 @@ impl WriteTarget<'_> {
                     }
                     rows.push(row);
                 }
-                BoundWrite::Insert(rows)
+                BoundStatement::Insert { target: (), rows }
             }
-            BoundStatement::Update(update) => {
+            PendingWrite::Update(update) => {
                 let Some(filter) = filter(update.filter?) else {
                     return Ok(None);
                 };
@@ -185,16 +181,17 @@ impl WriteTarget<'_> {
                         catalog, id, assignment.target.column_type.sql_type, assignment.value,
                     )?);
                 }
-                BoundWrite::Update {
+                BoundStatement::Update {
+                    target: (),
                     filter,
                     assignments,
                 }
             }
-            BoundStatement::Delete(delete) => {
+            PendingWrite::Delete(delete) => {
                 let Some(filter) = filter(delete.filter?) else {
                     return Ok(None);
                 };
-                BoundWrite::Delete { filter }
+                BoundStatement::Delete { target: (), filter }
             }
             _ => return Ok(None),
         }))

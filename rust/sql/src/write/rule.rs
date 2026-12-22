@@ -19,7 +19,7 @@ use crate::rows::{Access, BindingId, Writer};
 use executor::{plan::write::WriteRows, ExecContext};
 use query::{
     codec::rule::{NEW, TARGET},
-    Assignment, AssignmentValue, BoundParameter, BoundWrite, CatalogColumnId, ColumnIdentity, ColumnRef, Expr,
+    Assignment, AssignmentValue, BoundParameter, BoundStatement, CatalogColumnId, ColumnIdentity, ColumnRef, Expr,
     Predicate, Var,
 };
 use scalar::{EvalContext, PhysicalExpr, Truth};
@@ -42,25 +42,27 @@ pub(super) enum Input {
     },
 }
 
-fn expressions(write: &mut BoundWrite, mut visit: impl FnMut(&mut Expr)) {
+fn expressions(write: &mut BoundStatement, mut visit: impl FnMut(&mut Expr)) {
     let mut assignments = |a: &mut Assignment| {
         for expr in a.value.expressions_mut() {
             visit(expr);
         }
     };
     let filter = match write {
-        BoundWrite::Insert(rows) => {
+        BoundStatement::Query(_) => return,
+        BoundStatement::Insert { rows, .. } => {
             rows.iter_mut().flatten().for_each(assignments);
             return;
         }
-        BoundWrite::Update {
+        BoundStatement::Update {
             assignments: items,
             filter,
+            ..
         } => {
             items.iter_mut().for_each(&mut assignments);
             filter
         }
-        BoundWrite::Delete { filter } => filter,
+        BoundStatement::Delete { filter, .. } => filter,
     };
     for predicate in filter {
         predicate.for_each_child_mut(&mut visit);
@@ -159,14 +161,15 @@ fn authorize(resolver: catalog::Resolver<'_, '_>, expr: &Expr) -> error::Result<
 pub(super) fn exclude<T>(
     resolver: catalog::Resolver<'_, '_>,
     table: &WriteTable<T>,
-    write: &mut BoundWrite,
+    write: &mut BoundStatement,
     tests: Vec<Expr>,
 ) -> error::Result<Vec<Vec<Program>>> {
     if tests.is_empty() {
         return Ok(Vec::new());
     }
     let (filter, assignments): (_, &[Assignment]) = match write {
-        BoundWrite::Insert(rows) => {
+        BoundStatement::Query(_) => return Err(sql_error::unsupported()),
+        BoundStatement::Insert { rows, .. } => {
             return rows
                 .iter()
                 .map(|row| {
@@ -181,8 +184,8 @@ pub(super) fn exclude<T>(
                 })
                 .collect()
         }
-        BoundWrite::Update { assignments, filter } => (filter, assignments),
-        BoundWrite::Delete { filter } => (filter, &[]),
+        BoundStatement::Update { assignments, filter, .. } => (filter, assignments),
+        BoundStatement::Delete { filter, .. } => (filter, &[]),
     };
     for test in tests {
         let expr = predicate(table, assignments, false, test)?;
@@ -200,7 +203,7 @@ pub(super) fn exclude<T>(
 pub(crate) fn fire_rule(
     access: &Access<'_>,
     parent: &WriteTarget<BindingId>,
-    write: &BoundWrite,
+    write: &BoundStatement,
     condition: Option<&Expr>,
     rule: catalog::RuleAction,
 ) -> error::Result<Statement<BindingId>> {
@@ -233,15 +236,16 @@ pub(crate) fn fire_rule(
     }
     super::apply_identity_override(&table, &mut action, None)?;
     let mut next = super::statement(table, Vec::new(), action, parent.parameters + references.len());
+    let target = &mut next.target_mut().ok_or(catalog::Error::InvalidCatalog)?.data;
     // An independent action is a statement in its own right. It must run
     // once even if an INSERT SELECT supplies many rows or no rows at all.
     if references.is_empty() && condition.is_none() {
-        next.target.uses_input = false;
-        next.target.parameters = 0;
+        target.uses_input = false;
+        target.parameters = 0;
         return Ok(next);
     }
-    next.target.uses_input = parent.uses_input;
-    next.target.inputs.clone_from(&parent.inputs);
+    target.uses_input = parent.uses_input;
+    target.inputs.clone_from(&parent.inputs);
     let source = &parent.table;
     let columns: Vec<_> = source.columns.iter().map(|c| c.id).collect();
     let project = |row: &[Assignment], insert| -> error::Result<Projection> {
@@ -266,12 +270,13 @@ pub(crate) fn fire_rule(
         Ok(Projection { condition, values })
     };
     let input = match write {
-        BoundWrite::Insert(rows) => {
+        BoundStatement::Query(_) => return Err(sql_error::unsupported()),
+        BoundStatement::Insert { rows, .. } => {
             Input::Values(rows.iter().map(|r| project(r, true)).collect::<error::Result<_>>()?)
         }
-        BoundWrite::Update { filter, .. } | BoundWrite::Delete { filter } => {
+        BoundStatement::Update { filter, .. } | BoundStatement::Delete { filter, .. } => {
             let assignments = match write {
-                BoundWrite::Update { assignments, .. } => assignments.as_slice(),
+                BoundStatement::Update { assignments, .. } => assignments.as_slice(),
                 _ => &[],
             };
             let table = access.resolve(&source.handle.ok_or(catalog::Error::InvalidCatalog)?)?;
@@ -288,7 +293,7 @@ pub(crate) fn fire_rule(
             }
         }
     };
-    next.target.inputs.push(Arc::new(input));
+    target.inputs.push(Arc::new(input));
     Ok(next)
 }
 

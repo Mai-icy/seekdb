@@ -38,7 +38,7 @@ pub struct RuleAction {
     pub target: Oid,
     pub schema: String,
     pub name: String,
-    pub statement: query::BoundWrite,
+    pub statement: query::BoundStatement<'static>,
 }
 
 pub(crate) fn dependencies(rule: &Rewrite, refs: &References) -> Result<Vec<DependencyEdge>> {
@@ -73,7 +73,8 @@ impl Reader<'_> {
             .actions
             .into_iter()
             .map(|action| {
-                let target = self.require::<Class>(action.target)?;
+                let (oid, statement) = action.into_write().map_err(|_| Error::InvalidCatalog)?;
+                let target = self.require::<Class>(oid)?;
                 if !matches!(target.relkind.as_str(), "r" | "p") {
                     return Err(Error::InvalidCatalog);
                 }
@@ -83,7 +84,7 @@ impl Reader<'_> {
                     target: target.oid,
                     schema: self.require::<Namespace>(target.relnamespace)?.nspname,
                     name: target.relname,
-                    statement: action.statement,
+                    statement,
                 })
             })
             .collect::<Result<_>>()?;

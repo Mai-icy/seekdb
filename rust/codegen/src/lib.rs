@@ -22,7 +22,7 @@ pub use access::key_comparison;
 pub use lower::{ColumnDefault, LoweredQuery, LoweredWrite, LoweringError, WriteColumn};
 pub use query::{generate, ColumnOrigin, ColumnOrigins, PlanCatalog, ScanTable};
 
-use ::query::{BoundWrite, Predicate};
+use ::query::{BoundStatement, Predicate};
 use executor::plan::{write::WriteRows, PrimaryKeySelection};
 
 /// Compile a bound schema expression against the actual physical column order.
@@ -42,10 +42,11 @@ pub fn row_assignment(
     lower::Lowering::new(columns).assignment(expr, target)
 }
 
-pub fn plan_write(write: BoundWrite, columns: &[WriteColumn]) -> Result<LoweredWrite, LoweringError> {
+pub fn plan_write(write: BoundStatement, columns: &[WriteColumn]) -> Result<LoweredWrite, LoweringError> {
     let selection = match &write {
-        BoundWrite::Insert(_) => PrimaryKeySelection::Full,
-        BoundWrite::Update { filter, .. } | BoundWrite::Delete { filter } => {
+        BoundStatement::Query(_) => return Err(LoweringError::Unsupported),
+        BoundStatement::Insert { .. } => PrimaryKeySelection::Full,
+        BoundStatement::Update { filter, .. } | BoundStatement::Delete { filter, .. } => {
             let primary = columns.iter().find(|column| column.primary).map(|column| column.id);
             write_selection(filter, primary)
         }

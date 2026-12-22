@@ -362,7 +362,7 @@ pub(crate) enum SelectPurpose<'a> {
 }
 
 pub(crate) struct AnalyzedSelect<'sql, C: ReadCatalog> {
-    pub(crate) query: query::Query<'sql>,
+    pub(crate) query: Box<query::Query<'sql>>,
     views: std::collections::BTreeSet<catalog_types::Oid>,
     catalog: C,
     tables: Vec<ReadTable<C::Table>>,
@@ -431,7 +431,9 @@ pub(crate) fn analyze_select<'sql, C: ReadCatalog>(
         .into_iter()
         .map(|table| table.authorize(&mut catalog))
         .collect::<Result<Vec<_>, _>>()?;
-    let bound = bound?.ok_or_else(sql_error::unsupported)?;
+    let Some(query::BoundStatement::Query(bound)) = bound? else {
+        return Err(sql_error::unsupported());
+    };
     checks.enforce(&bound)?;
     Ok(AnalyzedSelect {
         query: bound,
@@ -456,32 +458,6 @@ pub fn prepare_select<C: ReadCatalog>(
 }
 
 impl<C: ReadCatalog> AnalyzedSelect<'_, C> {
-    fn rewrite(&mut self) -> error::Result<()> {
-        let Self { query: bound, views, catalog, tables, .. } = self;
-        if let [table] = tables.as_slice() {
-            if views.is_empty() && bound.relations.len() == 1 && bound.subqueries.is_empty()
-                && bound.common_tables.is_empty() && bound.set.is_none() && !bound.filter.is_empty() {
-                catalog.restrict_scan(&table.handle, &bound.filter)?;
-            }
-        }
-        if !views.is_empty() {
-            let mut checks = ColumnChecks::default();
-            crate::REWRITER.expand_views(bound, views, |reference, parent| {
-                match catalog.stored_source(reference, parent, &mut checks)? {
-                    ReadSource::Base(table) => {
-                        tables.push(table.authorize(catalog)?);
-                        Ok(None)
-                    }
-                    ReadSource::View(query) => Ok(Some(query)),
-                }
-            })?;
-            checks.enforce(bound)?;
-        }
-        rewrite::expand_virtuals(bound, tables.iter().map(|table| (table.columns.id, &table.virtuals)));
-        rewrite::query(bound);
-        Ok(())
-    }
-
     pub(crate) fn plan(self, resolver: ::catalog::Resolver<'_, '_>) -> error::Result<CompiledQuery<C::Table, C::Index>> {
         plan_observing_rewrite(resolver, self, |_| Ok(()))
     }
@@ -490,22 +466,51 @@ impl<C: ReadCatalog> AnalyzedSelect<'_, C> {
 /// EXPLAIN can inspect the actual expanded tree before optimization consumes it.
 pub(crate) fn plan_observing_rewrite<C: ReadCatalog>(
     resolver: ::catalog::Resolver<'_, '_>,
-    mut analyzed: AnalyzedSelect<'_, C>,
+    analyzed: AnalyzedSelect<'_, C>,
     observe: impl FnOnce(&query::Query<'_>) -> error::Result<()>,
 ) -> error::Result<CompiledQuery<C::Table, C::Index>> {
-    analyzed.rewrite()?;
     let AnalyzedSelect {
         query: bound,
         views,
         mut catalog,
-        tables,
+        mut tables,
         parallel,
         timeout_hint_us,
     } = analyzed;
     let expanded = !views.is_empty();
+    let products = crate::REWRITER.rewrite::<(), std::convert::Infallible>(
+        query::BoundStatement::Query(bound),
+        |bound| {
+            if let [table] = tables.as_slice() {
+                if views.is_empty() && bound.relations.len() == 1 && bound.subqueries.is_empty()
+                    && bound.common_tables.is_empty() && bound.set.is_none() && !bound.filter.is_empty() {
+                    catalog.restrict_scan(&table.handle, &bound.filter)?;
+                }
+            }
+            if !views.is_empty() {
+                let mut checks = ColumnChecks::default();
+                crate::REWRITER.expand_views(bound, &views, |reference, parent| {
+                    match catalog.stored_source(reference, parent, &mut checks)? {
+                        ReadSource::Base(table) => {
+                            tables.push(table.authorize(&mut catalog)?);
+                            Ok(None)
+                        }
+                        ReadSource::View(query) => Ok(Some(query)),
+                    }
+                })?;
+                checks.enforce(bound)?;
+            }
+            rewrite::expand_virtuals(bound, tables.iter().map(|table| (table.columns.id, &table.virtuals)));
+            Ok(())
+        },
+        |_, _, _, action| match action {},
+    )?;
+    let Ok([query::BoundStatement::Query(bound)]) = <[_; 1]>::try_from(products) else {
+        return Err(sql_error::unsupported());
+    };
     observe(&bound)?;
     let requires_transaction = bound.requires_transaction();
-    let logical = optimizer::optimize(bound)?;
+    let logical = optimizer::optimize(*bound)?;
     let mut storage = StorageCatalog { resolver, catalog: &mut catalog, tables };
     let (physical, origins) = codegen::generate(logical, &mut storage, parallel)?;
     if !storage.tables.is_empty() { return Err(sql_error::unsupported()); }

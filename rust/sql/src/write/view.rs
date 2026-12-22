@@ -14,7 +14,7 @@
 
 use super::WriteKind;
 use catalog_types::Table;
-use query::{Assignment, AssignmentValue, BoundWrite, CatalogColumnId, Expr};
+use query::{Assignment, AssignmentValue, BoundStatement, CatalogColumnId, Expr};
 use sql_error::{Diagnostic, SqlState};
 use std::collections::BTreeSet;
 
@@ -148,7 +148,7 @@ impl WriteView {
         &self,
         resolver: catalog::Resolver<'_, '_>,
         destination: &Table,
-        write: &mut BoundWrite,
+        write: &mut BoundStatement,
         checks: &mut ViewChecks,
     ) -> error::Result<()> {
         let mut calls = BTreeSet::new();
@@ -173,11 +173,13 @@ impl WriteView {
                 expr.substitute_columns(&mut replace);
             }
         }
-        if !matches!(write, BoundWrite::Insert(_)) {
+        if !matches!(write, BoundStatement::Insert { .. }) {
             let filter = match write {
-                BoundWrite::Update {
+                BoundStatement::Query(_) => return Err(sql_error::unsupported()),
+                BoundStatement::Update {
                     assignments,
                     filter,
+                    ..
                 } => {
                     for assignment in assignments {
                         for expr in assignment.value.expressions_mut() {
@@ -186,8 +188,8 @@ impl WriteView {
                     }
                     filter
                 }
-                BoundWrite::Delete { filter } => filter,
-                BoundWrite::Insert(_) => unreachable!(),
+                BoundStatement::Delete { filter, .. } => filter,
+                BoundStatement::Insert { .. } => unreachable!(),
             };
             for predicate in filter.iter_mut() {
                 predicate.substitute_columns(&mut replace);
@@ -196,7 +198,7 @@ impl WriteView {
         if invalid {
             return Err(sql_error::unsupported());
         }
-        if !matches!(write, BoundWrite::Delete { .. }) {
+        if !matches!(write, BoundStatement::Delete { .. }) {
             checks.cascade |= self.check == Some(catalog::ViewCheckOption::Cascaded);
             if (checks.cascade || self.check.is_some()) && !self.mapping.filter.is_empty() {
                 let conditions = self
@@ -210,19 +212,20 @@ impl WriteView {
             }
         }
         match write {
-            BoundWrite::Insert(rows) => {
+            BoundStatement::Query(_) => return Err(sql_error::unsupported()),
+            BoundStatement::Insert { rows, .. } => {
                 for row in rows {
                     self.assignments(destination, row, true, &mut calls)?;
                 }
             }
-            BoundWrite::Update { filter, .. } | BoundWrite::Delete { filter } => {
+            BoundStatement::Update { filter, .. } | BoundStatement::Delete { filter, .. } => {
                 for predicate in &self.mapping.filter {
                     predicate.for_each_child(|expr| {
                         calls.extend(expr.called_functions());
                     });
                 }
                 filter.splice(..0, self.mapping.filter.iter().cloned());
-                if let BoundWrite::Update { assignments, .. } = write {
+                if let BoundStatement::Update { assignments, .. } = write {
                     self.assignments(destination, assignments, false, &mut calls)?;
                 }
             }

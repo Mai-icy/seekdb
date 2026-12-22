@@ -657,8 +657,8 @@ fn insert_reports_width_errors_after_the_valid_prefix() {
         ("INSERT INTO db.tab VALUES(1),()", 1),
     ] {
         let parsed = parse_query(sql.as_bytes());
-        let Some(BoundStatement::Insert(insert)) =
-            bind_statement(parsed.root(), sql.as_bytes(), context(), &TestCatalog).unwrap()
+        let Some(PendingWrite::Insert(insert)) =
+            bind_pending_write(parsed.root(), sql.as_bytes(), context(), &TestCatalog).unwrap()
         else {
             panic!("expected insert for {sql}");
         };
@@ -671,7 +671,7 @@ fn insert_reports_width_errors_after_the_valid_prefix() {
     let sql = b"INSERT INTO db.tab VALUES(),()";
     let parsed = parse_query(sql);
     let target = write_target(parsed.root()).unwrap();
-    let Some(query::BoundWrite::Insert(rows)) =
+    let Some(query::BoundStatement::Insert { rows, .. }) =
         target.bind(parsed.root(), sql, context(), &TestCatalog).unwrap()
     else {
         panic!("default rows should bind");
@@ -1356,7 +1356,7 @@ fn unfiltered_delete_honors_safe_updates() {
     let sql = b"DELETE FROM db.tab";
     let parsed = parse_query(sql);
     let bind = |safe_updates| {
-        bind_statement(
+        bind_pending_write(
             parsed.root(),
             sql,
             StatementContext {
@@ -1372,7 +1372,7 @@ fn unfiltered_delete_honors_safe_updates() {
     ));
     assert!(matches!(
         bind(false),
-        Ok(Some(BoundStatement::Delete(BoundDelete {
+        Ok(Some(PendingWrite::Delete(BoundDelete {
             from,
             filter: Ok(Some(filter)),
             ..
@@ -1408,9 +1408,9 @@ fn multi_delete_uses_the_default_schema_for_physical_names_only() {
     }
 
     fn bind<'sql>(sql: &'sql [u8], parsed: &'sql Parsed)
-        -> error::Result<Option<BoundStatement<'sql>>>
+        -> error::Result<Option<PendingWrite<'sql>>>
     {
-        bind_statement(
+        bind_pending_write(
             parsed.root(), sql,
             StatementContext {
                 query: BindingContext { default_schema: b"db", ..BindingContext::default() },
@@ -1421,7 +1421,7 @@ fn multi_delete_uses_the_default_schema_for_physical_names_only() {
     }
     let sql = b"DELETE tab FROM other.tab,db.tab WHERE 1=1";
     let parsed = parse_query(sql);
-    assert!(matches!(bind(sql, &parsed), Ok(Some(BoundStatement::Delete(delete)))
+    assert!(matches!(bind(sql, &parsed), Ok(Some(PendingWrite::Delete(delete)))
         if delete.targets == [RelationIndex(1)]));
 
     let sql = b"DELETE x FROM db.tab x,other.tab x WHERE 1=1";
@@ -1525,7 +1525,7 @@ fn insert_target_keeps_explicit_order_and_skips_invisible_columns_by_default() {
         ),
     ] {
         let parsed = parse_query(sql);
-        let Ok(Some(BoundStatement::Insert(bound))) = bind_statement(
+        let Ok(Some(PendingWrite::Insert(bound))) = bind_pending_write(
             parsed.root(),
             sql,
             StatementContext {
@@ -1552,7 +1552,7 @@ fn insert_target_keeps_explicit_order_and_skips_invisible_columns_by_default() {
 fn insert_rows_bind_basic_columns_before_generated_columns() {
     let sql = b"INSERT INTO db.tab(secret,id) VALUES(DEFAULT,7),(19,8),(DEFAULT,9)";
     let parsed = parse_query(sql);
-    let Ok(Some(BoundStatement::Insert(insert))) = bind_statement(
+    let Ok(Some(PendingWrite::Insert(insert))) = bind_pending_write(
         parsed.root(),
         sql,
         StatementContext { query: BindingContext::default(), safe_updates: false },
@@ -1584,7 +1584,7 @@ fn insert_rows_bind_basic_columns_before_generated_columns() {
 fn insert_set_preserves_name_errors_before_generated_assignment_checks() {
     let sql = b"INSERT INTO db.tab SET secret=7, id=missing";
     let parsed = parse_query(sql);
-    let Ok(Some(BoundStatement::Insert(insert))) = bind_statement(
+    let Ok(Some(PendingWrite::Insert(insert))) = bind_pending_write(
         parsed.root(),
         sql,
         StatementContext { query: BindingContext::default(), safe_updates: false },
@@ -1603,7 +1603,7 @@ fn insert_set_preserves_name_errors_before_generated_assignment_checks() {
 fn duplicate_update_distinguishes_inserted_values_from_existing_columns() {
     let sql = b"INSERT INTO db.tab(id) VALUES(7) ON DUPLICATE KEY UPDATE id=VALUES(id)+id";
     let parsed = parse_query(sql);
-    let Ok(Some(BoundStatement::Insert(insert))) = bind_statement(
+    let Ok(Some(PendingWrite::Insert(insert))) = bind_pending_write(
         parsed.root(),
         sql,
         StatementContext { query: BindingContext::default(), safe_updates: false },
@@ -1625,7 +1625,7 @@ fn duplicate_update_distinguishes_inserted_values_from_existing_columns() {
 fn duplicate_update_binds_aliased_values_by_output_position() {
     let sql = b"INSERT INTO db.tab(id) VALUES(7) AS incoming(new_id) ON DUPLICATE KEY UPDATE id=incoming.new_id";
     let parsed = parse_query(sql);
-    let Ok(Some(BoundStatement::Insert(insert))) = bind_statement(
+    let Ok(Some(PendingWrite::Insert(insert))) = bind_pending_write(
         parsed.root(),
         sql,
         StatementContext { query: BindingContext::default(), safe_updates: false },
@@ -1911,9 +1911,11 @@ fn binds_parameter_expectations_before_range_and_membership_rewrites() {
         b"SELECT Id FROM db.tab WHERE Id IN (?, ?)",
     ] {
         let parsed = parse_query(sql);
-        let bound = bind_native_read(parsed.root(), sql, BindingContext::default(), &TestCatalog)
-            .unwrap()
-            .unwrap();
+        let Some(query::BoundStatement::Query(bound)) =
+            bind_native_read(parsed.root(), sql, BindingContext::default(), &TestCatalog).unwrap()
+        else {
+            panic!("expected SELECT");
+        };
         let [predicate] = bound.filter.as_slice() else {
             panic!("expected one bound predicate");
         };
@@ -1938,9 +1940,11 @@ fn binds_parameter_expectations_before_range_and_membership_rewrites() {
 fn binds_text_collation_on_the_range_before_planning() {
     let sql = b"SELECT 'a' BETWEEN ? AND ?";
     let parsed = parse_query(sql);
-    let bound = bind_native_read(parsed.root(), sql, BindingContext::default(), &TestCatalog)
-        .unwrap()
-        .unwrap();
+    let Some(query::BoundStatement::Query(bound)) =
+        bind_native_read(parsed.root(), sql, BindingContext::default(), &TestCatalog).unwrap()
+    else {
+        panic!("expected SELECT");
+    };
     let Expr::Predicate(predicate) = &bound.projection[0].expression else {
         panic!("expected a predicate projection");
     };
@@ -1955,7 +1959,7 @@ fn binds_text_collation_on_the_range_before_planning() {
 fn update_binds_ordered_assignments_before_filter_diagnostics() {
     let sql = b"UPDATE db.tab t SET t.id = ?, t.secret = id, t.id = DEFAULT WHERE missing = 1";
     let parsed = parse_query(sql);
-    let statement = bind_statement(
+    let statement = bind_pending_write(
         parsed.root(),
         sql,
         StatementContext {
@@ -1966,7 +1970,7 @@ fn update_binds_ordered_assignments_before_filter_diagnostics() {
     )
     .unwrap()
     .unwrap();
-    let BoundStatement::Update(update) = statement else {
+    let PendingWrite::Update(update) = statement else {
         panic!("expected update binding");
     };
     assert!(matches!(&update.from.relations[..], [RangeTableEntry::Table(table)] if table.alias.as_deref() == Some(&b"t"[..])));
@@ -2147,7 +2151,7 @@ fn safe_delete_with_limit_requires_a_column_filter() {
     let sql = b"DELETE FROM db.tab WHERE 1=1 ORDER BY Id LIMIT 1";
     let parsed = parse_query(sql);
     assert!(matches!(
-        bind_statement(parsed.root(), sql, StatementContext {
+        bind_pending_write(parsed.root(), sql, StatementContext {
             query: BindingContext::default(),
             safe_updates: true,
         }, &TestCatalog),
@@ -2292,8 +2296,8 @@ fn write_sources_and_filter_subqueries_respect_common_table_shadowing() {
     };
     let sql = b"WITH tab(k) AS (SELECT Id FROM db.tab) UPDATE db.tab d JOIN tab q ON d.Id=q.k SET d.Id=q.k";
     let syntax = parse_query(sql);
-    let Some(BoundStatement::Update(update)) =
-        bind_statement(syntax.root(), sql, context(), &TestCatalog).unwrap() else {
+    let Some(PendingWrite::Update(update)) =
+        bind_pending_write(syntax.root(), sql, context(), &TestCatalog).unwrap() else {
             panic!("expected a bound update");
         };
     assert!(matches!(&update.from.relations[..], [RangeTableEntry::Table(target),
@@ -2303,20 +2307,20 @@ fn write_sources_and_filter_subqueries_respect_common_table_shadowing() {
 
     let sql = b"WITH tab(k) AS (SELECT Id FROM db.tab) DELETE FROM db.tab WHERE Id IN (SELECT k FROM tab)";
     let syntax = parse_query(sql);
-    let Some(BoundStatement::Delete(delete)) =
-        bind_statement(syntax.root(), sql, context(), &TestCatalog).unwrap() else {
+    let Some(PendingWrite::Delete(delete)) =
+        bind_pending_write(syntax.root(), sql, context(), &TestCatalog).unwrap() else {
             panic!("expected a bound delete");
         };
     assert!(matches!(delete.from.subqueries[0].relations[0],
         RangeTableEntry::CommonTable { reference: CommonTableRef { levels: 0, index: 0 }, .. }));
     let sql = b"WITH tab AS (SELECT Id FROM db.tab) UPDATE tab t SET missing=unknown_col";
     let syntax = parse_query(sql);
-    assert!(matches!(bind_statement(syntax.root(), sql, context(), &TestCatalog),
+    assert!(matches!(bind_pending_write(syntax.root(), sql, context(), &TestCatalog),
         Err(e) if diagnostic(&e).state == SqlState::FEATURE_NOT_SUPPORTED
             && diagnostic(&e).table.as_deref() == Some("t")));
     let sql = b"WITH tab AS (SELECT Id FROM db.tab) DELETE FROM tab t WHERE unknown_col=1";
     let syntax = parse_query(sql);
-    assert!(matches!(bind_statement(syntax.root(), sql, context(), &TestCatalog),
+    assert!(matches!(bind_pending_write(syntax.root(), sql, context(), &TestCatalog),
         Err(e) if diagnostic(&e).state == SqlState::FEATURE_NOT_SUPPORTED
             && diagnostic(&e).table.as_deref() == Some("t")));
 }

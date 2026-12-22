@@ -73,10 +73,11 @@ pub fn prepare_write<T>(
     let (statement, _) = analyze_write(resolver, statement, parameters, resolve)?;
     // Single-operation consumers (trigger programs and inherited children)
     // cannot run an independently rewritten command list.
-    if !statement.rules.is_empty() {
+    let (target, bound) = statement.into_write().map_err(|_| sql_error::unsupported())?;
+    if !target.rules.is_empty() {
         return Err(sql_error::unsupported());
     }
-    plan_write(resolver, statement.target, statement.write, Vec::new())
+    plan_write(resolver, *target.data, bound, target.exclusions)
 }
 
 pub(crate) struct WriteTarget<T> {
@@ -87,19 +88,21 @@ pub(crate) struct WriteTarget<T> {
     pub(crate) uses_input: bool,
 }
 
-type Statement<T> = rewrite::write::Statement<WriteTarget<T>, catalog::RuleAction>;
+type Statement<T> = rewrite::Statement<'static, Box<WriteTarget<T>>, catalog::RuleAction>;
 
-fn statement<T>(mut table: WriteTable<T>, checks: Vec<ViewCheck>, write: query::BoundWrite, parameters: usize) -> Statement<T> {
-    let rules = std::mem::take(&mut table.rules).into_iter().map(|r| rewrite::write::DmlRule {
+fn statement<T>(
+    mut table: WriteTable<T>,
+    checks: Vec<ViewCheck>,
+    write: query::BoundStatement<'static>,
+    parameters: usize,
+) -> Statement<T> {
+    let rules = std::mem::take(&mut table.rules).into_iter().map(|r| rewrite::DmlRule {
         instead: r.instead, condition: r.condition, actions: r.actions,
     }).collect();
-    Statement {
-        // A view rule may legitimately write back to its own base.
-        relation: table.views.last().map_or(table.catalog.id, |view| view.metadata.id),
-        target: WriteTarget { table, checks, inputs: Vec::new(), parameters, uses_input: true },
-        write,
-        rules,
-    }
+    // A view rule may legitimately write back to its own base.
+    let relation = table.views.last().map_or(table.catalog.id, |view| view.metadata.id);
+    let data = Box::new(WriteTarget { table, checks, inputs: Vec::new(), parameters, uses_input: true });
+    write.with_target(rewrite::Target::new(relation, data, rules))
 }
 
 /// Ordinary writes and stored actions bind against the same target lookup.
@@ -120,10 +123,10 @@ pub(crate) fn write_snapshot<'a>(
     }, parameters, resolver)
 }
 
-pub(crate) fn validate_assignments(table: &Table, bound: &query::BoundWrite) -> error::Result<()> {
+pub(crate) fn validate_assignments(table: &Table, bound: &query::BoundStatement) -> error::Result<()> {
     // Binding preserves assignment order. PostgreSQL rejects a second
     // assignment to the same column once the full statement is resolved.
-    if let query::BoundWrite::Update { assignments, .. } = bound {
+    if let query::BoundStatement::Update { assignments, .. } = bound {
         let mut seen = std::collections::HashSet::new();
         for assignment in assignments {
             let id = assignment.column.0;
@@ -184,21 +187,17 @@ pub(crate) fn analyze_write<T>(
 pub(crate) fn plan_write<T>(
     resolver: catalog::Resolver<'_, '_>,
     target: WriteTarget<T>,
-    mut bound: query::BoundWrite,
+    mut bound: query::BoundStatement,
     exclusions: Vec<query::Expr>,
 ) -> error::Result<CompiledWrite<T>> {
     let WriteTarget { table, checks, inputs, .. } = target;
     let conditions = rule::exclude(resolver, &table, &mut bound, exclusions)?;
-    let kind = match &bound {
-        query::BoundWrite::Insert(_) => WriteKind::Insert,
-        query::BoundWrite::Update { .. } => WriteKind::Update,
-        query::BoundWrite::Delete { .. } => WriteKind::Delete,
-    };
+    let kind = bound.write_kind().ok_or_else(sql_error::unsupported)?;
     let details = table.row_details(|| {
         let assignments = match &bound {
-            query::BoundWrite::Insert(rows) => rows.first().map(Vec::as_slice).unwrap_or_default(),
-            query::BoundWrite::Update { assignments, .. } => assignments.as_slice(),
-            query::BoundWrite::Delete { .. } => &[],
+            query::BoundStatement::Insert { rows, .. } => rows.first().map(Vec::as_slice).unwrap_or_default(),
+            query::BoundStatement::Update { assignments, .. } => assignments.as_slice(),
+            query::BoundStatement::Delete { .. } | query::BoundStatement::Query(_) => &[],
         };
         assignments.iter().map(|a| a.column.0)
     });
@@ -242,17 +241,18 @@ fn duplicate_assignment(table: &Table, id: u64) -> error::Error {
 
 /// Check the statement's own references before expanding generated
 /// expressions or filling omitted columns with defaults.
-fn check_write_columns(access: &catalog::ColumnAccess, write: &query::BoundWrite) -> error::Result<()> {
+fn check_write_columns(access: &catalog::ColumnAccess, write: &query::BoundStatement) -> error::Result<()> {
     use sql_types::postgres::acl::Privileges;
     let mut reads = std::collections::BTreeSet::new();
     let filter = match write {
-        query::BoundWrite::Insert(rows) => {
+        query::BoundStatement::Query(_) => return Err(sql_error::unsupported()),
+        query::BoundStatement::Insert { rows, .. } => {
             for assignment in rows.iter().flatten() {
                 access.require(assignment.column.0, Privileges::INSERT)?;
             }
             return Ok(());
         }
-        query::BoundWrite::Update { filter, assignments } => {
+        query::BoundStatement::Update { filter, assignments, .. } => {
             for assignment in assignments {
                 access.require(assignment.column.0, Privileges::UPDATE)?;
                 for expr in assignment.value.expressions() {
@@ -261,7 +261,7 @@ fn check_write_columns(access: &catalog::ColumnAccess, write: &query::BoundWrite
             }
             filter
         }
-        query::BoundWrite::Delete { filter } => filter,
+        query::BoundStatement::Delete { filter, .. } => filter,
     };
     for predicate in filter {
         predicate.for_each_child(|expr| {
@@ -275,9 +275,9 @@ fn check_write_columns(access: &catalog::ColumnAccess, write: &query::BoundWrite
 }
 
 fn apply_identity_override<T>(
-    table: &WriteTable<T>, write: &mut query::BoundWrite, overriding: Option<parser::IdentityOverride>,
+    table: &WriteTable<T>, write: &mut query::BoundStatement, overriding: Option<parser::IdentityOverride>,
 ) -> error::Result<()> {
-    let insert = matches!(write, query::BoundWrite::Insert(_));
+    let insert = matches!(write, query::BoundStatement::Insert { .. });
     let check = |assignment: &mut query::Assignment| -> error::Result<()> {
         if !matches!(assignment.value, query::AssignmentValue::Default) {
             let slot = table.columns.iter().position(|c| c.id == assignment.column.0)
@@ -311,9 +311,10 @@ fn apply_identity_override<T>(
         Ok(())
     };
     match write {
-        query::BoundWrite::Insert(rows) => rows.iter_mut().flatten().try_for_each(check),
-        query::BoundWrite::Update { assignments, .. } => assignments.iter_mut().try_for_each(check),
-        query::BoundWrite::Delete { .. } => Ok(()),
+        query::BoundStatement::Query(_) => return Err(sql_error::unsupported()),
+        query::BoundStatement::Insert { rows, .. } => rows.iter_mut().flatten().try_for_each(check),
+        query::BoundStatement::Update { assignments, .. } => assignments.iter_mut().try_for_each(check),
+        query::BoundStatement::Delete { .. } => Ok(()),
     }
 }
 

@@ -52,10 +52,12 @@ fn store(instance: &Instance, sql: &[u8]) -> Result<Vec<u8>, codec::Error<catalo
     )
     .unwrap();
     let context = crate::CompileSettings::default().binding(b"public", false);
-    let tree = binding::bind_native_read(parsed.root(), sql, context, &lookup)
-        .unwrap()
-        .unwrap();
-    codec::encode(tree, &resolver)
+    let Some(query::BoundStatement::Query(tree)) =
+        binding::bind_native_read(parsed.root(), sql, context, &lookup).unwrap()
+    else {
+        panic!("expected SELECT");
+    };
+    codec::encode(*tree, &resolver)
 }
 
 fn load(instance: &Instance, bytes: &[u8]) -> Result<Query<'static>, codec::Error<catalog::Error>> {

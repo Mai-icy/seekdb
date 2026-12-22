@@ -209,14 +209,15 @@ fn parse_postgres(sql: &str) -> Parsed {
 
 fn inspect_query<T>(sql: &str, inspect: impl FnOnce(Query<'_>) -> T) -> error::Result<T> {
     let parsed = parse_postgres(sql);
-    let bound = bind_native_read(
+    let Some(query::BoundStatement::Query(bound)) = bind_native_read(
         parsed.root(),
         sql.as_bytes(),
         BindingContext::default(),
         &Catalog::default(),
-    )?
-    .unwrap_or_else(|| panic!("failed to bind {sql}"));
-    Ok(inspect(bound))
+    )? else {
+        panic!("failed to bind {sql}");
+    };
+    Ok(inspect(*bound))
 }
 
 fn projection<T>(
@@ -453,12 +454,12 @@ fn materializing_the_winning_overload_does_not_probe_casts_again() {
     let catalog = Catalog::default();
     let sql = "SELECT sqrt(9)";
     let parsed = parse_postgres(sql);
-    let bound = bind_native_read(
+    let Some(query::BoundStatement::Query(bound)) = bind_native_read(
         parsed.root(),
         sql.as_bytes(),
         BindingContext::default(),
         &catalog,
-    ).unwrap().unwrap();
+    ).unwrap() else { panic!("expected SELECT") };
     // Both numeric candidates are viable. Only float8's conversion survives.
     let mut lookups = catalog.cast_lookups.take();
     lookups.sort_unstable();

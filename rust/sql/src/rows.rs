@@ -316,11 +316,7 @@ impl Access<'_> {
 
     pub(crate) fn rule_target(&self, rule: &catalog::RuleAction) -> error::Result<WriteTable<BindingId>> {
         let source = TableReference { schema: Some(rule.schema.as_bytes()), name: rule.name.as_bytes() };
-        let kind = match rule.statement {
-            query::BoundWrite::Insert(_) => crate::WriteKind::Insert,
-            query::BoundWrite::Update { .. } => crate::WriteKind::Update,
-            query::BoundWrite::Delete { .. } => crate::WriteKind::Delete,
-        };
+        let kind = rule.statement.write_kind().ok_or(catalog::Error::InvalidCatalog)?;
         self.open_write(source, Some(&kind), None, Some(rule))
     }
 

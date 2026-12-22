@@ -96,13 +96,16 @@ impl WritePlan {
         let (statement, input_types) = crate::write::analyze_write(access.resolver()?, write, types, |name, kind| {
             access.write_target(name, kind, recurse.then_some(&mut family))
         })?;
-        let products = crate::REWRITER.write(statement, |parent, write, condition, action| {
-            crate::write::fire_rule(access, parent, write, condition, action)
-        })?;
+        let products = crate::REWRITER.rewrite(
+            statement,
+            |_| Err(sql_error::unsupported()),
+            |parent, write, condition, action| crate::write::fire_rule(access, parent, write, condition, action),
+        )?;
         let mut commands = Vec::with_capacity(products.len());
         for product in products {
-            let uses_input = product.target.uses_input;
-            let root = crate::write::plan_write(access.resolver()?, product.target, product.write, product.exclusions)?;
+            let (product, bound) = product.into_write().map_err(|_| sql_error::unsupported())?;
+            let uses_input = product.data.uses_input;
+            let root = crate::write::plan_write(access.resolver()?, *product.data, bound, product.exclusions)?;
             // Bind against each physical layout before writing anything. Child
             // columns need not share the parent's IDs, order, or primary key.
             let mut children = Vec::with_capacity(family.len());

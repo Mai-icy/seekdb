@@ -49,14 +49,68 @@ pub struct Assignment {
     pub value: AssignmentValue,
 }
 
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
-pub enum BoundWrite {
-    Insert(Vec<Vec<Assignment>>),
-    Update {
-        filter: Vec<Predicate>,
-        assignments: Vec<Assignment>,
-    },
-    Delete {
-        filter: Vec<Predicate>,
-    },
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum WriteKind {
+    Insert,
+    Update,
+    Delete,
+}
+
+/// A resolved statement. Binding diagnostics never cross this boundary.
+/// The target is supplied by the caller: a catalog OID in a stored action,
+/// or the resolved target and its execution context during rewriting.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub enum BoundStatement<'sql, T = ()> {
+    Query(Box<super::Query<'sql>>),
+    Insert { target: T, rows: Vec<Vec<Assignment>> },
+    Update { target: T, filter: Vec<Predicate>, assignments: Vec<Assignment> },
+    Delete { target: T, filter: Vec<Predicate> },
+}
+
+impl<'sql, T> BoundStatement<'sql, T> {
+    pub fn write_kind(&self) -> Option<WriteKind> {
+        match self {
+            Self::Query(_) => None,
+            Self::Insert { .. } => Some(WriteKind::Insert),
+            Self::Update { .. } => Some(WriteKind::Update),
+            Self::Delete { .. } => Some(WriteKind::Delete),
+        }
+    }
+
+    pub fn target(&self) -> Option<&T> {
+        match self {
+            Self::Query(_) => None,
+            Self::Insert { target, .. } | Self::Update { target, .. } | Self::Delete { target, .. } => Some(target),
+        }
+    }
+
+    pub fn target_mut(&mut self) -> Option<&mut T> {
+        match self {
+            Self::Query(_) => None,
+            Self::Insert { target, .. } | Self::Update { target, .. } | Self::Delete { target, .. } => Some(target),
+        }
+    }
+
+    /// Detach planning metadata without cloning the assignments or conditions.
+    pub fn into_write(self) -> Result<(T, BoundStatement<'sql>), Box<super::Query<'sql>>> {
+        Ok(match self {
+            Self::Query(query) => return Err(query),
+            Self::Insert { target, rows } => (target, BoundStatement::Insert { target: (), rows }),
+            Self::Update { target, filter, assignments } => {
+                (target, BoundStatement::Update { target: (), filter, assignments })
+            }
+            Self::Delete { target, filter } => (target, BoundStatement::Delete { target: (), filter }),
+        })
+    }
+}
+
+impl<'sql> BoundStatement<'sql> {
+    pub fn with_target<T>(self, target: T) -> BoundStatement<'sql, T> {
+        match self {
+            Self::Query(query) => BoundStatement::Query(query),
+            Self::Insert { rows, .. } => BoundStatement::Insert { target, rows },
+            Self::Update { filter, assignments, .. } => BoundStatement::Update { target, filter, assignments },
+            Self::Delete { filter, .. } => BoundStatement::Delete { target, filter },
+        }
+    }
 }

@@ -14,7 +14,8 @@
 
 //! Rewrite bound statements before planning. No optimizer or executor dependencies.
 
-pub mod write;
+mod statement;
+pub use statement::{DmlRule, Statement, Target};
 
 use query::{Expr, LogicalOperator, Predicate, Query, RangeTableEntry, SetInput, Source};
 

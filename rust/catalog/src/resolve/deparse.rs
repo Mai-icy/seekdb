@@ -443,7 +443,7 @@ impl<'a, 's, 'p> Definition<'a, 's, 'p> {
     }
 
     fn rule_action(&mut self, action: &'a crate::RuleAction, update_event: bool) -> Result<String> {
-        use query::BoundWrite;
+        use query::BoundStatement;
         let relation = self.resolver.relation_label(action.target)?.ok_or(Error::InvalidCatalog)?;
         let fields = self.rule_fields.as_mut().ok_or(Error::InvalidCatalog)?;
         fields.retain(|(slot, _), _| *slot != TARGET.0);
@@ -451,7 +451,8 @@ impl<'a, 's, 'p> Definition<'a, 's, 'p> {
             fields.insert((TARGET.0, f._id.try_into()?), super::identifier::quote(f.attname));
         }
         let (mut sql, filter) = match &action.statement {
-            BoundWrite::Insert(rows) => {
+            BoundStatement::Query(_) => return Err(Error::InvalidCatalog),
+            BoundStatement::Insert { rows, .. } => {
                 let first = rows.first().ok_or(Error::InvalidCatalog)?;
                 if first.is_empty() {
                     return Ok(format!("INSERT INTO {relation} DEFAULT VALUES"));
@@ -468,12 +469,12 @@ impl<'a, 's, 'p> Definition<'a, 's, 'p> {
                 }
                 return Ok(format!("{prefix}\n  VALUES {}", tuples.join(", ")));
             }
-            BoundWrite::Update { assignments, filter } => {
+            BoundStatement::Update { assignments, filter, .. } => {
                 let (names, values) = self.rule_assignments(assignments)?;
                 let pairs = names.iter().zip(values).map(|(n, v)| format!("{n} = {v}")).collect::<Vec<_>>();
                 (format!("UPDATE {relation} SET {}", pairs.join(", ")), filter)
             }
-            BoundWrite::Delete { filter } => (format!("DELETE FROM {relation}"), filter),
+            BoundStatement::Delete { filter, .. } => (format!("DELETE FROM {relation}"), filter),
         };
         if !filter.is_empty() {
             let tests = filter.iter().map(|p| self.predicate(p)).collect::<Result<Vec<_>>>()?;

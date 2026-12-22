@@ -71,7 +71,7 @@ impl CatalogEdit<'_> {
         }
         for (name, action) in targets.into_iter().zip(&body.actions) {
             let target = self.lock_definition(name, &["r", "p"], ObjectLockMode::RowExclusive)?;
-            if target.oid != action.target
+            if action.target() != Some(&target.oid)
                 || target.oid < Oid(crate::FIRST)
                 || (owner.relpersistence != "t" && target.relpersistence == "t")
             {

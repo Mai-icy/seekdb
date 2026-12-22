@@ -16,7 +16,7 @@ use executor::plan::{
     write::{Assignment, WriteOperation, WriteRows, WriteValue},
     PrimaryKeySelection,
 };
-use query::{AssignmentValue, BoundWrite};
+use query::{AssignmentValue, BoundStatement};
 use scalar::{PhysicalExpr, ScalarValue};
 use std::sync::Arc;
 use sql_types::SqlType;
@@ -47,14 +47,15 @@ pub struct LoweredWrite {
 }
 
 pub fn generate_write(
-    write: BoundWrite,
+    write: BoundStatement,
     columns: &[WriteColumn],
     selection: PrimaryKeySelection,
 ) -> Result<LoweredWrite, LoweringError> {
     let ids = columns.iter().map(|column| column.id).collect::<Vec<_>>();
     let mut lowering = Lowering::new(&ids);
     let operation = match write {
-        BoundWrite::Insert(rows) => {
+        BoundStatement::Query(_) => return Err(LoweringError::Unsupported),
+        BoundStatement::Insert { rows, .. } => {
             let mut compiled = Vec::with_capacity(rows.len());
             for row in rows {
                 let mut row = row
@@ -72,9 +73,10 @@ pub fn generate_write(
             }
             WriteOperation::Insert { rows: compiled, exclude: Vec::new() }
         }
-        BoundWrite::Update {
+        BoundStatement::Update {
             filter,
             assignments,
+            ..
         } => {
             let rows = select_rows(&mut lowering, &filter, selection)?;
             let updates = assignments
@@ -86,7 +88,7 @@ pub fn generate_write(
                 assignments: updates,
             }
         }
-        BoundWrite::Delete { filter } => {
+        BoundStatement::Delete { filter, .. } => {
             WriteOperation::Delete(select_rows(&mut lowering, &filter, selection)?)
         }
     };

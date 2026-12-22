@@ -18,7 +18,7 @@ use super::{missing_object, Ddl, Notices, Session};
 use crate::catalog::{Parameters, Snapshot};
 use binding::{DmlRuleScope, StatementContext};
 use catalog::{Resolver, TableName};
-use query::codec::rule::{Action, Definition};
+use query::codec::rule::Definition;
 
 pub(super) fn drop_rule(
     ddl: &Ddl<'_>,
@@ -101,10 +101,7 @@ impl Session {
                 .ok_or_else(sql_error::unsupported)?;
             crate::write::validate_assignments(&table, &statement)?;
             targets.push(name);
-            actions.push(Action {
-                target: table.id,
-                statement,
-            });
+            actions.push(statement.with_target(table.id));
         }
         Ok(catalog::RuleDefinition {
             owner: source.id,

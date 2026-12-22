@@ -20,7 +20,7 @@ use catalog::{Relation, TriggerEvent};
 use catalog_types::ColumnVisibility;
 use executor::plan::write::WriteOperation;
 use parser::{CopyDirection, CopySyntax};
-use query::{Assignment, AssignmentValue, BoundParameter, BoundWrite, CatalogColumnId, Expr};
+use query::{Assignment, AssignmentValue, BoundParameter, BoundStatement, CatalogColumnId, Expr};
 use sql_error::{Diagnostic, SqlState};
 use sql_types::{Oid, SqlType};
 use std::io::{BufRead, Seek, Write};
@@ -191,7 +191,7 @@ impl Session {
                 })
                 .collect();
             Some(
-                codegen::plan_write(BoundWrite::Insert(vec![assignments]), &write.columns)?
+                codegen::plan_write(BoundStatement::Insert { target: (), rows: vec![assignments] }, &write.columns)?
                     .operation,
             )
         } else {

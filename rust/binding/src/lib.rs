@@ -96,7 +96,9 @@ pub use predicate::{Comparison, LogicalOperator, Predicate};
 use scalar::OperandInput;
 pub use set::{SetOperation, SetInput};
 use sources::{BoundFrom, SourceInput};
-pub use statement::{BoundStatement, BoundWriteFrom};
+pub use query::BoundStatement;
+use statement::PendingWrite;
+pub use statement::BoundWriteFrom;
 pub(crate) use statement::{
     Query, RangeTableEntry, RelationRef, ValuesColumn,
     TargetEntry, Source, Sources,
@@ -259,24 +261,22 @@ impl QueryUse {
     }
 }
 
-fn bind_statement<'sql, C: CatalogSnapshot + ParameterFacts>(
+fn bind_pending_write<'sql, C: CatalogSnapshot + ParameterFacts>(
     syntax: &'sql Node,
     original_sql: &'sql [u8],
     context: StatementContext<'sql>,
     catalog: &C,
-) -> error::Result<Option<BoundStatement<'sql>>> {
+) -> error::Result<Option<PendingWrite<'sql>>> {
     let mut context = context;
     context.query.set_catalog_mode(catalog.builtins().is_some());
     match syntax.kind() {
-        NodeKind::Select => bind_query(syntax, original_sql, context.query, catalog)
-            .map(|query| query.map(BoundStatement::Query)),
         NodeKind::Delete => {
-            delete::bind_delete(syntax, original_sql, context, catalog).map(|delete| delete.map(BoundStatement::Delete))
+            delete::bind_delete(syntax, original_sql, context, catalog).map(|delete| delete.map(PendingWrite::Delete))
         }
         NodeKind::Insert => insert::bind_insert(syntax, original_sql, context.query, catalog)
-            .map(|insert| insert.map(BoundStatement::Insert)),
+            .map(|insert| insert.map(PendingWrite::Insert)),
         NodeKind::Update => update::bind_update(syntax, original_sql, context.query, catalog)
-            .map(|update| update.map(BoundStatement::Update)),
+            .map(|update| update.map(PendingWrite::Update)),
         _ => Ok(None),
     }
 }
@@ -311,7 +311,7 @@ pub fn bind_native_read<'sql, C: CatalogSnapshot + ParameterFacts>(
     source: &'sql [u8],
     mut context: BindingContext<'sql>,
     catalog: &C,
-) -> error::Result<Option<Query<'sql>>> {
+) -> error::Result<Option<BoundStatement<'sql>>> {
     context.set_catalog_mode(catalog.builtins().is_some());
     context.defer_predicate_rewrite = true;
     let Some(mut bound) = bind_query(node, source, context, catalog)
@@ -341,7 +341,7 @@ pub fn bind_native_read<'sql, C: CatalogSnapshot + ParameterFacts>(
     if let Some(builtins) = catalog.builtins() {
         builtins.parameter_inference().check()?;
     }
-    Ok(Some(bound))
+    Ok(Some(BoundStatement::Query(Box::new(bound))))
 }
 
 /// Binds a query using the original SQL for field names.

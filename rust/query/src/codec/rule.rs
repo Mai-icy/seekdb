@@ -22,11 +22,8 @@ pub const TARGET: RelationIndex = RelationIndex(0);
 pub const OLD: RelationIndex = RelationIndex(1);
 pub const NEW: RelationIndex = RelationIndex(2);
 
-#[derive(serde::Serialize, serde::Deserialize)]
-pub struct Action {
-    pub target: Oid,
-    pub statement: BoundWrite,
-}
+/// Stored actions own their expressions and identify the target by catalog OID.
+pub type Action = BoundStatement<'static, Oid>;
 
 pub struct Definition {
     pub condition: Option<Expr>,
@@ -105,14 +102,15 @@ impl Definition {
             cx.expr(expr)?;
         }
         for action in &mut self.actions {
-            let target = action.target;
+            let target = *action.target().ok_or(Error::InvalidDefinition)?;
             cx.register(target)?;
-            cx.levels[0].slots[TARGET.0] = match action.statement {
-                BoundWrite::Insert(_) => Slot::Output(0),
+            cx.levels[0].slots[TARGET.0] = match action {
+                BoundStatement::Insert { .. } => Slot::Output(0),
                 _ => Slot::Base(target),
             };
-            let rows = match &mut action.statement {
-                BoundWrite::Insert(rows) => {
+            let rows = match action {
+                BoundStatement::Query(_) => return Err(Error::InvalidDefinition),
+                BoundStatement::Insert { rows, .. } => {
                     let Some(first) = rows.first() else {
                         return Err(Error::InvalidDefinition);
                     };
@@ -126,7 +124,7 @@ impl Definition {
                     }
                     rows.as_mut_slice()
                 }
-                BoundWrite::Update { filter, assignments } => {
+                BoundStatement::Update { filter, assignments, .. } => {
                     for predicate in filter {
                         cx.predicate(predicate)?;
                     }
@@ -135,7 +133,7 @@ impl Definition {
                     }
                     std::slice::from_mut(assignments)
                 }
-                BoundWrite::Delete { filter } => {
+                BoundStatement::Delete { filter, .. } => {
                     for predicate in filter {
                         cx.predicate(predicate)?;
                     }
