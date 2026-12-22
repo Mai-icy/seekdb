@@ -81,8 +81,8 @@ pub enum BoundStatement<'sql, T = ()> {
         source: Option<Box<super::Query<'sql>>>,
         rows: Vec<Vec<Assignment>>,
     },
-    Update { target: T, filter: Vec<Predicate>, assignments: Vec<Assignment> },
-    Delete { target: T, filter: Vec<Predicate> },
+    Update { target: T, source: Option<Box<super::Query<'sql>>>, filter: Vec<Predicate>, assignments: Vec<Assignment> },
+    Delete { target: T, source: Option<Box<super::Query<'sql>>>, filter: Vec<Predicate> },
 }
 
 impl<'sql, T> BoundStatement<'sql, T> {
@@ -109,15 +109,22 @@ impl<'sql, T> BoundStatement<'sql, T> {
         }
     }
 
+    pub fn source_mut(&mut self) -> Option<&mut Option<Box<super::Query<'sql>>>> {
+        match self {
+            Self::Insert { source, .. } | Self::Update { source, .. } | Self::Delete { source, .. } => Some(source),
+            Self::Query(_) | Self::Notify(_) => None,
+        }
+    }
+
     /// Detach planning metadata without cloning the assignments or conditions.
     pub fn into_write(self) -> Result<(T, BoundStatement<'sql>), Self> {
         Ok(match self {
             Self::Query(_) | Self::Notify(_) => return Err(self),
             Self::Insert { target, source, rows } => (target, BoundStatement::Insert { target: (), source, rows }),
-            Self::Update { target, filter, assignments } => {
-                (target, BoundStatement::Update { target: (), filter, assignments })
+            Self::Update { target, source, filter, assignments } => {
+                (target, BoundStatement::Update { target: (), source, filter, assignments })
             }
-            Self::Delete { target, filter } => (target, BoundStatement::Delete { target: (), filter }),
+            Self::Delete { target, source, filter } => (target, BoundStatement::Delete { target: (), source, filter }),
         })
     }
 }
@@ -128,8 +135,8 @@ impl<'sql> BoundStatement<'sql> {
             Self::Query(query) => BoundStatement::Query(query),
             Self::Notify(message) => BoundStatement::Notify(message),
             Self::Insert { source, rows, .. } => BoundStatement::Insert { target, source, rows },
-            Self::Update { filter, assignments, .. } => BoundStatement::Update { target, filter, assignments },
-            Self::Delete { filter, .. } => BoundStatement::Delete { target, filter },
+            Self::Update { source, filter, assignments, .. } => BoundStatement::Update { target, source, filter, assignments },
+            Self::Delete { source, filter, .. } => BoundStatement::Delete { target, source, filter },
         }
     }
 }

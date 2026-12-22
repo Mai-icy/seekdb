@@ -1150,12 +1150,65 @@ impl Node {
 }
 
 impl Node {
+    pub(crate) fn with_insert_cte(mut self, with: Self) -> Result<Self, &'static str> {
+        let query = self.children.iter_mut().find(|n| n.kind == Kind::InsertQuery)
+            .and_then(|n| n.children.first_mut()).ok_or("expected INSERT query")?;
+        if query.children.iter().any(|n| n.kind == Kind::WithClause) {
+            return Err("duplicate WITH clause");
+        }
+        query.children.push(with);
+        Ok(self)
+    }
+
+    pub(crate) fn with_join(self, extra: Option<Vec<Node>>) -> Self {
+        let Some(tables) = extra else { return self };
+        Self::new(Kind::PgJoinedWrite, std::iter::once(self).chain(tables).collect())
+    }
+
+    pub fn joined_target(&self) -> Option<&Self> {
+        (self.kind == Kind::PgJoinedWrite).then(|| &self.children[0])
+    }
+
+    /// Lower a joined write to a read of (target key, new values...) and
+    /// a parameterized single-target write. Keep the original aliases in
+    /// both namespaces so normal name resolution handles ambiguous columns.
+    pub fn joined_write(&self, key: &[u8]) -> Option<(Self, Self)> {
+        let write = self.joined_target()?;
+        let [target] = crate::query::query_sources(write) else { return None };
+        let named = target.as_named_query_table()?;
+        let qualifier = named.alias.unwrap_or(named.name);
+        let key = Self::new(Kind::Ident, vec![]).bytes(key.to_vec());
+        let column = Self::new(Kind::Column, vec![qualifier.copy_subtree(), key]);
+        let mut projection = vec![Self::projection(column.copy_subtree(), None)];
+        let mut template = write.copy_subtree();
+        template.children.retain(|n| !matches!(n.kind, Kind::Where | Kind::WithClause));
+        let parameter = |slot: usize| {
+            Self::new(Kind::Parameter, vec![]).text(format!("${}", slot + 1)).value(slot as u64)
+        };
+        if let Some(list) = template.children.iter_mut().find(|n| n.kind == Kind::AssignList) {
+            for assignment in &mut list.children {
+                let [lhs, rhs] = assignment.children.as_mut_slice() else { return None };
+                if lhs.kind == Kind::ArrayTarget || rhs.kind == Kind::Default { return None }
+                let value = std::mem::replace(rhs, parameter(projection.len()));
+                projection.push(Self::projection(value, None));
+            }
+        }
+        let test = Self::binary("=".into(), column, parameter(0)).ok()?;
+        template.children.push(Self::new(Kind::Where, vec![test]));
+        let mut from = vec![target.copy_subtree()];
+        from.extend(self.children[1..].iter().map(Self::copy_subtree));
+        let filter = write.children.iter().find(|n| n.kind == Kind::Where).map(|n| n.children[0].copy_subtree());
+        let with = write.children.iter().find(|n| n.kind == Kind::WithClause).map(Self::copy_subtree);
+        let select = Self::select(Box::new(Select { projection, from, filter, with, ..Default::default() })).ok()?;
+        Some((template, select))
+    }
+
     /// Keep RETURNING separate from the modification's input namespace.
     pub(crate) fn with_returning(self, projection: Vec<Node>) -> Result<Self, &'static str> {
         let target = if self.kind == Kind::Insert {
             crate::query::insert_target(&self)
         } else {
-            crate::query::query_sources(&self).first().ok_or("missing write target")?
+            crate::query::query_sources(self.joined_target().unwrap_or(&self)).first().ok_or("missing write target")?
         };
         let mut target = target.copy_subtree();
         if self.kind == Kind::Insert && !self.as_text().is_empty() {

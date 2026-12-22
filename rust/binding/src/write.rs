@@ -183,6 +183,7 @@ impl WriteTarget<'_> {
                 }
                 BoundStatement::Update {
                     target: (),
+                    source: None,
                     filter,
                     assignments,
                 }
@@ -191,7 +192,7 @@ impl WriteTarget<'_> {
                 let Some(filter) = filter(delete.filter?) else {
                     return Ok(None);
                 };
-                BoundStatement::Delete { target: (), filter }
+                BoundStatement::Delete { target: (), source: None, filter }
             }
             _ => return Ok(None),
         }))

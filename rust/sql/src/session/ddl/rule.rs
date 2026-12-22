@@ -84,6 +84,21 @@ impl Session {
             .map(|node| scope.condition(node, context, &snapshot))
             .transpose()?;
         let images = DmlRuleScope::new(&source, event, context)?.query_images();
+        let joined = syntax.actions.iter().map(|node| {
+            let node = node.split_returning().0;
+            let Some(base) = node.joined_target() else { return Ok(None) };
+            let target = binding::write_target(base).ok_or_else(sql_error::unsupported)?;
+            let name = crate::rows::table_name((&target.source).into())?;
+            let relation = resolver.relation(name)?.ok_or(catalog::Error::TableNotFound)?;
+            if relation.is_view() { return Err(sql_error::unsupported()) }
+            let table = relation.open()?;
+            let id = table.codec().columns()[table.codec().primary_slot()].id;
+            let metadata = table.metadata();
+            let key = metadata.columns.iter().find(|c| c.id == id && c.visibility == catalog_types::ColumnVisibility::Visible)
+                .ok_or_else(sql_error::unsupported)?;
+            if table.has_descendants() { return Err(sql_error::unsupported()) }
+            node.joined_write(&key.name).map(Some).ok_or_else(sql_error::unsupported)
+        }).collect::<error::Result<Vec<_>>>()?;
         let queries = syntax.actions.iter().map(|node| {
             let (node, _) = node.split_returning();
             if node.as_query().is_some() {
@@ -95,14 +110,18 @@ impl Session {
         }).collect::<Vec<_>>();
         let mut actions = Vec::new();
         let mut targets = Vec::new();
-        for (node, select) in syntax.actions.iter().zip(&queries) {
+        for ((node, select), joined) in syntax.actions.iter().zip(&queries).zip(&joined) {
             if let Some(message) = crate::notify::message(node)? {
                 actions.push(query::BoundStatement::Notify(message));
                 continue;
             }
             let (node, returning) = node.split_returning();
+            let (node, select) = match joined {
+                Some((template, select)) => (template, Some(select)),
+                None => (node, select.as_ref()),
+            };
             if node.as_query().is_some() {
-                let tree = bind_source(resolver, select.as_ref().ok_or_else(sql_error::unsupported)?, sql, images.context(context))?;
+                let tree = bind_source(resolver, select.ok_or_else(sql_error::unsupported)?, sql, images.context(context))?;
                 actions.push(query::BoundStatement::Query(tree));
                 continue;
             }
@@ -118,18 +137,15 @@ impl Session {
             let statement = if let Some(select) = select {
                 let tree = bind_source(resolver, select, sql, images.context(context))?;
                 let types = tree.projection.iter().map(|t| t.sql_type.clone()).collect::<Vec<_>>();
-                let template = node.insert_parameter_row(types.len()).ok_or_else(sql_error::unsupported)?;
+                let template = if joined.is_some() {
+                    node.copy_subtree()
+                } else {
+                    node.insert_parameter_row(types.len()).ok_or_else(sql_error::unsupported)?
+                };
                 let catalog = crate::write::write_snapshot(resolver, Parameters::Prepared(&types), &table, name.table.as_bytes());
                 let context = StatementContext { query: settings.binding(&table.schema, false), safe_updates: false };
-                let Some(query::BoundStatement::Insert { mut rows, .. }) = target.bind(&template, sql, context, &catalog)? else {
-                    return Err(sql_error::unsupported());
-                };
-                for assignment in rows.iter_mut().flatten() {
-                    for expr in assignment.value.expressions_mut() {
-                        bind_output(expr, &tree)?;
-                    }
-                }
-                query::BoundStatement::Insert { target: (), source: Some(tree), rows }
+                let statement = target.bind(&template, sql, context, &catalog)?.ok_or_else(sql_error::unsupported)?;
+                attach_source(statement, tree)?
             } else {
                 let catalog = crate::write::write_snapshot(resolver, Parameters::Simple, &table, name.table.as_bytes());
                 let context = StatementContext {
@@ -194,6 +210,19 @@ fn bind_source<'q>(
     };
     DmlRuleScope::correlate(&mut query);
     Ok(query)
+}
+
+fn attach_source<'sql>(
+    mut statement: query::BoundStatement<'sql>,
+    tree: Box<query::Query<'sql>>,
+) -> error::Result<query::BoundStatement<'sql>> {
+    let mut result = Ok(());
+    crate::write::write_expressions(&mut statement, |expr| {
+        if result.is_ok() { result = bind_output(expr, &tree) }
+    });
+    result?;
+    *statement.source_mut().ok_or_else(sql_error::unsupported)? = Some(tree);
+    Ok(statement)
 }
 
 /// Keep any target coercion around the source slot, exactly as for an

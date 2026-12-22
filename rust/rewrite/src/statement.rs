@@ -184,7 +184,7 @@ mod tests {
     fn update_products_precede_the_original_and_do_not_take_its_tag() {
         let rules = vec![DmlRule { condition: None, instead: false, actions: vec![2] }];
         let root =
-            BoundStatement::Update { target: Target::new(Oid(1), 1, rules), filter: vec![], assignments: vec![] };
+            BoundStatement::Update { target: Target::new(Oid(1), 1, rules), source: None, filter: vec![], assignments: vec![] };
         let result = REWRITER.rewrite(root, |_| Ok(()), |_, _, _, id| Ok(insert(id, vec![]))).ok().unwrap();
         assert_eq!(result.iter().map(command).collect::<Vec<_>>(), [(2, false), (1, true)]);
     }
@@ -192,7 +192,7 @@ mod tests {
     #[test]
     fn a_different_event_on_the_same_relation_is_not_recursive_or_tag_eligible() {
         let rule = DmlRule { condition: None, instead: true, actions: vec![1] };
-        let root = BoundStatement::Delete { target: Target::new(Oid(1), 1, vec![rule]), filter: vec![] };
+        let root = BoundStatement::Delete { target: Target::new(Oid(1), 1, vec![rule]), source: None, filter: vec![] };
         let result = REWRITER.rewrite(root, |_| Ok(()), |_, _, _, id| Ok(insert(id, vec![]))).ok().unwrap();
         assert_eq!(result.iter().map(command).collect::<Vec<_>>(), [(1, false)]);
     }

@@ -35,7 +35,7 @@ pub(super) struct Projection {
 
 pub(super) enum Input {
     Values(Vec<Projection>),
-    Query(Box<crate::CompiledQuery<BindingId, catalog::Oid>>),
+    Query { plan: Box<crate::CompiledQuery<BindingId, catalog::Oid>>, keyed: bool },
     Scan {
         source: catalog::Relation,
         rows: WriteRows,
@@ -43,7 +43,7 @@ pub(super) enum Input {
     },
 }
 
-fn expressions(write: &mut BoundStatement, mut visit: impl FnMut(&mut Expr)) {
+pub(crate) fn expressions(write: &mut BoundStatement, mut visit: impl FnMut(&mut Expr)) {
     let mut assignments = |a: &mut Assignment| {
         for expr in a.value.expressions_mut() {
             visit(expr);
@@ -101,7 +101,7 @@ pub(crate) fn map_view_rule(rule: &mut catalog::WriteRule, views: &[WriteView]) 
             catalog::RuleAction::Query { tree, .. } => query::codec::rule::source_expressions(tree, 1, &mut map),
             catalog::RuleAction::Write(action) => {
                 expressions(&mut action.statement, |expr| map(expr, 0));
-                if let BoundStatement::Insert { source: Some(query), .. } = &mut action.statement {
+                if let Some(query) = action.statement.source_mut().and_then(Option::as_mut) {
                     query::codec::rule::source_expressions(query, 1, &mut map);
                 }
             }
@@ -261,10 +261,8 @@ pub(crate) fn fire_rule(
     };
     let table = access.rule_target(&rule)?;
     let mut action = rule.statement;
-    let source = match &mut action {
-        BoundStatement::Insert { source, .. } => source.take(),
-        _ => None,
-    };
+    let keyed = !matches!(action, BoundStatement::Insert { .. });
+    let source = action.source_mut().and_then(Option::take);
     let query = source.map(|mut source| {
         correlate(&mut source);
         crate::select::plan_rule_source(access, source, rule.owner)
@@ -300,7 +298,7 @@ pub(crate) fn fire_rule(
     }
     (target.inputs, target.uses_input) = event_inputs(access, parent, write, condition, &references)?;
     if let Some(plan) = query {
-        target.inputs.push(Arc::new(Input::Query(Box::new(plan))));
+        target.inputs.push(Arc::new(Input::Query { plan: Box::new(plan), keyed }));
     }
     Ok(next)
 }
@@ -378,7 +376,7 @@ pub(crate) struct ReadAction {
 impl ReadAction {
     pub(crate) fn plan(mut self, access: &Access<'_>, query: Box<query::Query<'static>>) -> error::Result<Self> {
         let plan = crate::select::plan_rule_source(access, query, self.owner)?;
-        self.inputs.push(Arc::new(Input::Query(Box::new(plan))));
+        self.inputs.push(Arc::new(Input::Query { plan: Box::new(plan), keyed: false }));
         Ok(self)
     }
 
@@ -426,12 +424,18 @@ pub(super) fn execute(
         Ok(())
     };
     match input.as_ref() {
-        Input::Query(plan) => {
+        Input::Query { plan, keyed } => {
+            let mut seen = std::collections::HashSet::new();
             let reader = access.ok_or_else(sql_error::unsupported)?;
             plan.execute(parameters, reader, control, eval, |mut batches| {
                 while let Some(batch) = batches.next_batch(std::num::NonZeroUsize::new(64).unwrap())? {
                     for row in batch {
                         control.check()?;
+                        // PostgreSQL modifies a target row at most once in a joined write.
+                        if *keyed {
+                            let key = row_store::equality_key(&row[..1])?.ok_or(catalog::Error::InvalidCatalog)?;
+                            if !seen.insert(key) { continue }
+                        }
                         args.truncate(parameters.len());
                         args.extend(row);
                         let (matched, changed) = execute(rest, access, &args, writer, eval, control, run)?;

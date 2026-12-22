@@ -883,3 +883,55 @@ fn notify_is_transactional_and_not_per_row() {
     run(&mut s, "DELETE FROM t");
     assert!(listener.drain_notifications().is_empty());
 }
+
+#[test]
+fn joined_rule_writes_use_one_match_per_key_and_keep_correlated_images() {
+    let dir = tempfile::tempdir().unwrap();
+    {
+        let mut s = session(dir.path(), false);
+        run(&mut s, "CREATE TABLE src(id int PRIMARY KEY, n int)");
+        run(&mut s, "CREATE TABLE dst(id int PRIMARY KEY, n int)");
+        run(&mut s, "CREATE TABLE lookup(k int, n int)");
+        run(&mut s, "INSERT INTO lookup VALUES (1, 10), (1, 10)");
+        run(&mut s, "INSERT INTO dst VALUES (1, 2), (2, 4)");
+        run(&mut s, "CREATE RULE bump AS ON INSERT TO src DO ALSO UPDATE dst d SET n=d.n+l.n+NEW.n FROM lookup l WHERE l.k=d.id AND d.id=NEW.id");
+        run(&mut s, "CREATE RULE remove_row AS ON DELETE TO src DO ALSO DELETE FROM dst d USING lookup l WHERE l.k=d.id AND d.id=OLD.id");
+        run(&mut s, "ALTER TABLE lookup RENAME TO increments");
+    }
+    let mut s = session(dir.path(), true);
+    affected(&mut s, "INSERT INTO src VALUES (1, 3), (2, 3)", "INSERT", 2);
+    assert_eq!(query(&mut s, "SELECT n FROM dst ORDER BY id").unwrap(),
+        vec![vec![ScalarValue::integer(15)], vec![ScalarValue::integer(4)]]);
+    for name in ["bump", "remove_row"] {
+        let rows = query(&mut s, &format!("SELECT pg_get_ruledef(oid,true) FROM pg_rewrite WHERE rulename = '{name}'")).unwrap();
+        let sql = std::str::from_utf8(rows[0][0].as_bytes().unwrap().unwrap()).unwrap();
+        run(&mut s, &format!("DROP RULE {name} ON src"));
+        run(&mut s, sql);
+    }
+    affected(&mut s, "DELETE FROM src", "DELETE", 2);
+    ids(&mut s, "dst", &[2]);
+}
+
+#[test]
+fn rule_insert_can_use_a_read_only_cte() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut s = session(dir.path(), false);
+    run(&mut s, "CREATE TABLE src(id int PRIMARY KEY)");
+    run(&mut s, "CREATE TABLE dst(id int PRIMARY KEY)");
+    run(&mut s, "CREATE RULE r AS ON INSERT TO src DO ALSO WITH x AS (SELECT 7 AS n) INSERT INTO dst SELECT x.n + NEW.id FROM x");
+    run(&mut s, "INSERT INTO src VALUES (2)");
+    ids(&mut s, "dst", &[9]);
+}
+
+#[test]
+fn rule_identity_overrides_preserve_or_generate_the_key() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut s = session(dir.path(), false);
+    run(&mut s, "CREATE TABLE src(id int PRIMARY KEY)");
+    run(&mut s, "CREATE TABLE dst(id int GENERATED ALWAYS AS IDENTITY PRIMARY KEY)");
+    run(&mut s, "CREATE RULE r AS ON INSERT TO src DO ALSO INSERT INTO dst(id) OVERRIDING USER VALUE VALUES (NEW.id)");
+    run(&mut s, "INSERT INTO src VALUES (10)");
+    run(&mut s, "CREATE OR REPLACE RULE r AS ON INSERT TO src DO ALSO INSERT INTO dst(id) OVERRIDING SYSTEM VALUE VALUES (NEW.id)");
+    run(&mut s, "INSERT INTO src VALUES (20)");
+    ids(&mut s, "dst", &[1, 20]);
+}

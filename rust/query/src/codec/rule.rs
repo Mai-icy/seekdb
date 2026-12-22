@@ -132,8 +132,14 @@ impl Definition<'_> {
                 continue;
             }
             let target = action.target().ok_or(Error::InvalidDefinition)?.oid;
-            if let BoundStatement::Insert { source: Some(query), rows, .. } = action {
-                if rows.len() != 1 || query.projection.len() != rows[0].len() {
+            let width = match &*action {
+                BoundStatement::Insert { rows, .. } if rows.len() == 1 => rows[0].len(),
+                BoundStatement::Update { assignments, .. } => 1 + assignments.len(),
+                BoundStatement::Delete { .. } => 1,
+                _ => 0,
+            };
+            if let Some(query) = action.source_mut().and_then(Option::as_mut) {
+                if width == 0 || query.projection.len() != width {
                     return Err(Error::InvalidDefinition);
                 }
                 cx.row_expression = false;

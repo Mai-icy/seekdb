@@ -509,6 +509,16 @@ impl<'a, 's, 'p> Definition<'a, 's, 'p> {
             }
             BoundStatement::Delete { filter, .. } => (format!("DELETE FROM {relation}"), filter),
         };
+        let joined = match &action.statement {
+            BoundStatement::Update { source: Some(query), .. } => Some(("FROM", query)),
+            BoundStatement::Delete { source: Some(query), .. } => Some(("USING", query)),
+            _ => None,
+        };
+        if let Some((keyword, query)) = joined {
+            let names = (1..=query.projection.len()).map(|i| format!("c{i}")).collect::<Vec<_>>();
+            let select = self.select(query, None)?;
+            sql.push_str(&format!(" {keyword} ({select}) AS __rule_source({})", names.join(", ")));
+        }
         if !filter.is_empty() {
             let tests = filter.iter().map(|p| self.predicate(p)).collect::<Result<Vec<_>>>()?;
             sql.push_str(&format!(" WHERE {}", tests.join(" AND ")));
@@ -825,6 +835,9 @@ impl<'a, 's, 'p> Definition<'a, 's, 'p> {
             }
             Expr::Column(c) => self.column(c, 0)?,
             Expr::OuterColumn { value, levels } => self.column(value, *levels)?,
+            Expr::OutputRef { index, .. } if self.rule_fields.is_some() && self.scopes.is_empty() => {
+                format!("__rule_source.c{}", index.0 + 1)
+            }
             Expr::OutputRef { index, .. } => (index.0 + 1).to_string(),
             Expr::Predicate(p) => self.predicate(p)?,
             Expr::Collate { value, target } => {

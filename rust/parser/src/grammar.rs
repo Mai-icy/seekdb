@@ -380,7 +380,7 @@ peg::parser! {
                 / kw("replace") { "replace" } / kw("insert") { "insert" }
                 / kw("left") { "left" } / kw("right") { "right" } / kw("mod") { "mod" } / kw("if") { "if" } / kw("repeat") { "repeat" }) &"("
                 { vec![Name { text: name.into(), quoted: false, start, end: start + name.len() }] }
-        rule implicit_alias_keyword() = enabled(mode.postgres) kw("returning") / kw("except") / kw("intersect") / kw("minus") / kw("window") / enabled(mode.postgres) kw("offset")
+        rule implicit_alias_keyword() = enabled(mode.postgres) (kw("returning") / kw("using")) / kw("except") / kw("intersect") / kw("minus") / kw("window") / enabled(mode.postgres) kw("offset")
         rule alias() -> Name = (kw("as") / !implicit_alias_keyword()) value:ident() { value }
         rule table_alias() -> Name = !(kw("full") kw("outer")? kw("join") / (kw("use") / kw("force") / kw("ignore"))) value:alias() { value }
         rule number() -> Node
@@ -1698,6 +1698,7 @@ peg::parser! {
             }
         rule update() -> Node = with:with_clause(0)? keyword("update") hints:hint_slot() kw("low_priority")? ignore:kw("ignore")?
             tables:(table(0) ++ ("," _)) kw("set") values:assignments()
+            extra:(enabled(mode.postgres) kw("from") tables:(table(0) ++ ("," _)) { tables })?
             filter:(kw("where") value:expr(0) { value })?
             order:(kw("order") kw("by") values:(order_item(0) ++ ("," _)) { values })?
             limit:limit()? {
@@ -1708,14 +1709,14 @@ peg::parser! {
                 children.extend(limit);
                 if let Some(hints)=hints { children.push(Node::new(Kind::Hints,hints)); }
                 if ignore.is_some() { children.push(Node::new(Kind::Ignore,vec![])); }
-                Node::new(Kind::Update,children)
+                Node::new(Kind::Update,children).with_join(extra)
             }
         rule delete_target() -> Node = name:name() ("." _ "*" _)? {? Node::relation(name) }
         rule delete_tables() -> Node
             = targets:(delete_target() ++ ("," _)) kw("from") tables:(table(0) ++ ("," _)) {
                 Node::new(Kind::DeleteTables,vec![Node::new(Kind::DeleteTargets,targets),Node::new(Kind::FromList,tables)])
             }
-            / kw("from") targets:(delete_target() ++ ("," _)) kw("using") tables:(table(0) ++ ("," _)) {
+            / enabled(!mode.postgres) kw("from") targets:(delete_target() ++ ("," _)) kw("using") tables:(table(0) ++ ("," _)) {
                 Node::new(Kind::DeleteTables,vec![Node::new(Kind::DeleteTargets,targets),Node::new(Kind::FromList,tables)])
             }
             / kw("from") start:position!() table:relation(0) end:position!() {?
@@ -1726,7 +1727,8 @@ peg::parser! {
                 Ok(Node::new(Kind::DeleteTables,vec![Node::new(Kind::FromList,vec![table])]))
             }
         rule delete() -> Node = with:with_clause(0)? keyword("delete") hints:hint_slot() ignore:kw("ignore")? (kw("low_priority") / kw("quick"))*
-            tables:delete_tables() filter:(kw("where") value:expr(0) { value })?
+            tables:delete_tables() extra:(enabled(mode.postgres) kw("using") tables:(table(0) ++ ("," _)) { tables })?
+            filter:(kw("where") value:expr(0) { value })?
             order:(enabled(tables.children.len()==1) kw("order") kw("by") values:(order_item(0) ++ ("," _)) { values })?
             limit:(enabled(tables.children.len()==1) value:limit() { value })? {
                 let mut children=tables.into_children();
@@ -1736,7 +1738,7 @@ peg::parser! {
                 children.extend(limit);
                 if let Some(hints)=hints { children.push(Node::new(Kind::Hints,hints)); }
                 if ignore.is_some() { children.push(Node::new(Kind::Ignore,vec![])); }
-                Node::new(Kind::Delete,children)
+                Node::new(Kind::Delete,children).with_join(extra)
             }
         rule read_access() -> Node
             = start:position!() kw("read") kind:(kw("only") { Kind::ReadOnly } / kw("write") { Kind::ReadWrite }) end:position!() {
@@ -2856,7 +2858,9 @@ peg::parser! {
                     _ => Err("schema element"),
                 }
             }
-        rule pg_write() -> Node = node:(insert() / update() / delete())
+        rule pg_write() -> Node = node:(
+                enabled(mode.postgres) with:with_clause(0) node:insert() {? node.with_insert_cte(with) }
+                / insert() / update() / delete())
             items:(enabled(mode.postgres) kw("returning") items:(item(0) ++ ("," _)) { items })? {?
                 if let Some(items) = items { node.with_returning(items) } else { Ok(node) }
             }

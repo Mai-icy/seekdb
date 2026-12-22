@@ -23,7 +23,7 @@ mod view;
 mod rule;
 mod returning;
 pub(crate) use returning::{Output, Returning};
-pub(crate) use rule::{fire_rule, map_view_rule, ReadAction};
+pub(crate) use rule::{expressions as write_expressions, fire_rule, map_view_rule, ReadAction};
 pub(crate) use view::{WriteView, ViewCheck};
 
 pub use binding::WriteKind;
