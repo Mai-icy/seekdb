@@ -1,0 +1,23 @@
+rust/sql/src/session/tests/rewrite.rs
+  s_aedb2627f08f0b::t_bb63bb5d745a05 651-668
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "9312cc059177a56c93ae5a37abaf219bcb0bb2c8",
+  "prompts": {},
+  "sessions": {
+    "s_aedb2627f08f0b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29686-658a-7533-aa2b-a0b2d91646fa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_1da40a83b14e83": 87,
+    "t_f197870d16c90c": 87
+  }
+}
