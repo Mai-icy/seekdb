@@ -1,0 +1,61 @@
+rust/rewrite/src/statement.rs
+  s_aedb2627f08f0b::t_cbb4d425ec8064 143
+rust/sql/src/write.rs
+  s_aedb2627f08f0b::t_cbb4d425ec8064 166-186,231,246,248-250,326-327
+  s_aedb2627f08f0b::t_0e202d84283e06 247
+rust/sql/src/session/ddl/rule.rs
+  s_aedb2627f08f0b::t_cbb4d425ec8064 125,145
+tests/pgtest/cases/ddl/r/rule_queries.result
+  s_aedb2627f08f0b::t_5ccb9bad5d9e7a 1-14
+rust/query/src/write.rs
+  s_aedb2627f08f0b::t_cbb4d425ec8064 83-84,125,139
+rust/codegen/src/lower/write.rs
+  s_aedb2627f08f0b::t_cbb4d425ec8064 58-62,78
+tests/pgtest/cases/ddl/t/rule_queries.test
+  s_aedb2627f08f0b::t_5ccb9bad5d9e7a 1-27
+rust/sql/src/session/copy.rs
+  s_aedb2627f08f0b::t_cbb4d425ec8064 194
+rust/executor/src/plan/write.rs
+  s_aedb2627f08f0b::t_cbb4d425ec8064 41
+rust/parser/src/ast/node_kind.rs
+  s_aedb2627f08f0b::t_cbb4d425ec8064 359
+rust/query/src/codec/rule.rs
+  s_aedb2627f08f0b::t_cbb4d425ec8064 151-160
+rust/catalog/src/resolve/deparse.rs
+  s_aedb2627f08f0b::t_cbb4d425ec8064 456-460
+rust/executor/src/write.rs
+  s_aedb2627f08f0b::t_cbb4d425ec8064 43,94,114
+rust/parser/src/grammar.rs
+  s_aedb2627f08f0b::t_cbb4d425ec8064 1701,1708-1709
+  s_aedb2627f08f0b::t_3ba2e0440e3895 1702
+rust/parser/src/query.rs
+  s_aedb2627f08f0b::t_cbb4d425ec8064 273,291,293-294,305
+  s_aedb2627f08f0b::t_2e4429326f9934 292
+rust/sql/src/rows/write.rs
+  s_aedb2627f08f0b::t_cbb4d425ec8064 248,256-267,273
+rust/binding/src/write.rs
+  s_aedb2627f08f0b::t_cbb4d425ec8064 171
+rust/sql/src/session/tests/rewrite.rs
+  s_aedb2627f08f0b::t_2477e032c65b22 1007-1029
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "1f5c008ac7bc3049c34e4d786327400fc9fd7512",
+  "prompts": {},
+  "sessions": {
+    "s_aedb2627f08f0b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29686-658a-7533-aa2b-a0b2d91646fa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_3fbd29b4c5c5af": 88,
+    "t_5ccb9bad5d9e7a": 88,
+    "t_cbb4d425ec8064": 88
+  }
+}
