@@ -133,6 +133,7 @@ settings! {
     ServerVersion => server_version: ReadOnly, Text(Cow::Borrowed("19.0 (seekdb)")), "PostgreSQL compatibility version", report = true;
     ServerVersionNum => server_version_num: ReadOnly, Integer(190000) { min: 190000, max: 190000, bytes: false }, "numeric PostgreSQL compatibility version";
     SessionAuthorization => session_authorization: ReadOnly, Text(Cow::Borrowed("root")), "login role", report = true;
+    SessionReplicationRole => session_replication_role: SessionDefault, Text(Cow::Borrowed("origin")), "firing mode for rewrite rules";
     StandardStrings => standard_conforming_strings: SessionDefault, Bool(true), "treat backslashes literally in ordinary SQL strings", report = true;
     StatementTimeout => statement_timeout: SessionDefault, Integer(0) { min: 0, max: i32::MAX as u64, bytes: false }, "statement execution deadline", unit = "ms";
     SyslogLevel => syslog_level: Dynamic, Text(Cow::Borrowed("INFO")), "server log level";
@@ -201,6 +202,7 @@ impl Key {
     }
 
     pub fn context(self) -> &'static str {
+        if self == Self::SessionReplicationRole { return "superuser"; }
         match self.definition().mode {
             Mode::ReadOnly => "internal",
             Mode::Bootstrap | Mode::Restart => "postmaster",
@@ -231,6 +233,7 @@ impl Key {
         match self {
             Self::DefaultIsolation | Self::TransactionIsolation => Some(&["read committed", "repeatable read"]),
             Self::ClientMinMessages => Some(&["debug5","debug4","debug3","debug2","debug1","log","notice","warning","error"]),
+            Self::SessionReplicationRole => Some(&["origin", "replica", "local"]),
             Self::ConstraintExclusion => Some(&["on", "off", "partition"]),
             Self::IntervalStyle => Some(&["postgres", "postgres_verbose", "sql_standard", "iso_8601"]),
             _ => None,

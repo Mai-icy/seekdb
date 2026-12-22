@@ -1,0 +1,32 @@
+--disable_query_log
+CREATE TABLE events(id int PRIMARY KEY, n int DEFAULT 9);
+CREATE TABLE audit_log(id int PRIMARY KEY, total int);
+CREATE VIEW pending AS SELECT id, n FROM events WHERE n > 0;
+CREATE OR REPLACE RULE "_RETURN" AS ON SELECT TO pending DO INSTEAD SELECT id, n FROM events WHERE n >= 1;
+CREATE RULE route AS ON INSERT TO pending DO INSTEAD
+ INSERT INTO events AS tgt (id) VALUES (NEW.id) RETURNING tgt.id, tgt.n + 1;
+CREATE TABLE amounts(id int PRIMARY KEY, n int);
+INSERT INTO amounts VALUES (1,5), (2,7);
+CREATE RULE audit AS ON INSERT TO events DO ALSO
+ INSERT INTO audit_log SELECT NEW.id, a.n FROM amounts a WHERE NEW.id = a.id;
+ALTER TABLE amounts RENAME TO prices;
+ALTER RULE audit ON events RENAME TO report;
+--kill
+--start
+INSERT INTO pending(id) VALUES (1) RETURNING id, n;
+SELECT id, total FROM audit_log ORDER BY id;
+ALTER TABLE events DISABLE RULE report;
+INSERT INTO events(id) VALUES (2) RETURNING *;
+SELECT id, total FROM audit_log ORDER BY id;
+ALTER TABLE events ENABLE ALWAYS RULE report;
+--delimiter //
+CREATE RULE guard AS ON UPDATE TO events DO ALSO (SELECT 12 / NEW.n; VALUES (1), (2))//
+--delimiter ;
+--error 22012
+UPDATE events SET n = 0 WHERE id = 1;
+UPDATE events SET n = 4 WHERE id = 1 RETURNING id, n;
+DELETE FROM events WHERE id = 2 RETURNING id;
+DROP RULE guard ON events RESTRICT;
+DROP RULE report ON events CASCADE;
+DROP VIEW pending;
+DROP TABLE events, audit_log, prices;

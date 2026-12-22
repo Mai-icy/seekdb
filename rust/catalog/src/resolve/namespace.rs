@@ -528,20 +528,20 @@ impl<'n> ResolvedRelation<'_, 'n> {
         NonZeroU64::new(self.class._revision.try_into()?).ok_or(Error::InvalidCatalog)
     }
 
-    pub fn has_write_rules(&self) -> Result<bool> {
+    pub fn has_write_rules(&self, replica: bool) -> Result<bool> {
         if self.class.relhasrules == 0 {
             return Ok(false);
         }
         let rules = self.reader.children::<Rewrite>(Rewrite::RELATION_NAME_INDEX, self.oid())?;
-        Ok(rules.iter().any(|rule| rule.ev_type != "1" && matches!(rule.ev_enabled.as_str(), "O" | "A")))
+        Ok(rules.iter().any(|rule| rule.ev_type != "1" && rule.fires(replica)))
     }
 
-    pub fn write_rules(&self, event: sql_types::postgres::RuleEvent) -> Result<Vec<crate::WriteRule>> {
+    pub fn write_rules(&self, event: sql_types::postgres::RuleEvent, replica: bool) -> Result<Vec<crate::WriteRule>> {
         if self.class.relhasrules == 0 {
             return Ok(Vec::new());
         }
         let mut rules = self.reader.children::<Rewrite>(Rewrite::RELATION_NAME_INDEX, self.oid())?;
-        rules.retain(|rule| rule.ev_type == event.code() && matches!(rule.ev_enabled.as_str(), "O" | "A"));
+        rules.retain(|rule| rule.ev_type == event.code() && rule.fires(replica));
         rules.sort_unstable_by(|a, b| a.rulename.cmp(&b.rulename));
         rules.iter().map(|rule| self.reader.write_rule(rule, &self.class)).collect()
     }

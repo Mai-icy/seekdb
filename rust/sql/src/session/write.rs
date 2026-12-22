@@ -80,7 +80,7 @@ impl WritePlan {
             let name = crate::rows::table_name((&target.source).into())?;
             let relation = access.resolver()?.relation(name)?
                 .ok_or_else(|| crate::diagnostic::missing_relation(name.table))?;
-            if relation.has_write_rules()? {
+            if relation.has_write_rules(access.replica())? {
                 return Err(sql_error::Diagnostic::error(
                     sql_error::SqlState::FEATURE_NOT_SUPPORTED,
                     format!(r#"cannot execute MERGE on relation "{}""#, name.table),

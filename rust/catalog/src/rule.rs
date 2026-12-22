@@ -59,6 +59,17 @@ pub(crate) fn dependencies(rule: &Rewrite, refs: &References) -> Result<Vec<Depe
     Ok(edges)
 }
 
+impl Rewrite {
+    pub(crate) fn fires(&self, replica: bool) -> bool {
+        match self.ev_enabled.as_str() {
+            "A" => true,
+            "O" => !replica,
+            "R" => replica,
+            _ => false,
+        }
+    }
+}
+
 impl Reader<'_> {
     pub(crate) fn rule_definition(self, rule: &Rewrite) -> Result<(Definition<'static>, References)> {
         if !matches!(rule.ev_enabled.as_str(), "O" | "D" | "A" | "R") {

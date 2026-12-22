@@ -20,6 +20,16 @@ impl Session {
         catalog::SearchPath::new(self.settings.search_path(), self.settings.current_user()).with_temporary(self.temporary.get())
     }
 
+    pub(super) fn check_setting(&self, key: Key) -> error::Result<()> {
+        if key == Key::SessionReplicationRole && !self.settings.superuser() {
+            return Err(sql_error::Diagnostic::error(
+                sql_error::SqlState::INSUFFICIENT_PRIVILEGE,
+                "permission denied to set parameter \"session_replication_role\"",
+            ).into());
+        }
+        Ok(())
+    }
+
     pub(super) fn session_key(name: &[u8]) -> error::Result<Key> {
         let key = Key::named(name).ok_or_else(crate::diagnostic::unknown_variable)?;
         if !key.session() {
@@ -191,6 +201,7 @@ impl Session {
             (None, None)
         } else {
             let key = Self::session_key(action.as_text())?;
+            self.check_setting(key)?;
             (
                 Some(key.name()),
                 self.parameter_input(key, action)?.map(|v| v.to_string()),

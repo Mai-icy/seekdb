@@ -829,3 +829,27 @@ fn returning_rejects_unauthorized_columns_and_rolls_back_expression_errors() {
     assert!(query(&mut s, "INSERT INTO dst(id) VALUES (3),(0) RETURNING 10 / id").is_err());
     ids(&mut s, "dst", &[2]);
 }
+
+#[test]
+fn rule_modes_obey_transaction_local_replication_role() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut s = session(dir.path(), false);
+    run(&mut s, "CREATE TABLE src(id INT PRIMARY KEY)");
+    run(&mut s, "CREATE TABLE dst(id INT PRIMARY KEY)");
+    run(&mut s, "CREATE RULE r AS ON INSERT TO src DO INSTEAD INSERT INTO dst VALUES (NEW.id)");
+    run(&mut s, "BEGIN");
+    run(&mut s, "SET LOCAL session_replication_role = replica");
+    run(&mut s, "INSERT INTO src VALUES (1)");
+    run(&mut s, "ALTER TABLE src ENABLE REPLICA RULE r");
+    run(&mut s, "INSERT INTO src VALUES (2)");
+    run(&mut s, "COMMIT");
+    run(&mut s, "INSERT INTO src VALUES (3)");
+    ids(&mut s, "src", &[1,3]);
+    ids(&mut s, "dst", &[2]);
+    run(&mut s, "CREATE ROLE ordinary");
+    run(&mut s, "SET ROLE ordinary");
+    for sql in ["SET session_replication_role = replica", "SELECT set_config('session_replication_role','replica',false)"] {
+        let err = query(&mut s, sql).unwrap_err();
+        assert_eq!(crate::into_diagnostic(err).unwrap().state, sql_error::SqlState::INSUFFICIENT_PRIVILEGE);
+    }
+}

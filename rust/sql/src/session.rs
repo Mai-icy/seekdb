@@ -246,6 +246,7 @@ impl Session {
 
     pub fn startup_parameter(&mut self, name: &str, text: &str) -> error::Result<()> {
         let key = Self::session_key(name.as_bytes())?;
+        self.check_setting(key)?;
         let value = self.settings.parse(key, text).map_err(crate::diagnostic::configuration)?;
         self.settings.apply_default(variables::Source::Client, key, value);
         Ok(())
@@ -859,6 +860,7 @@ impl Session {
     }
 
     fn apply_setting(&mut self, key: Key, change: Option<Setting>, local: bool) -> error::Result<()> {
+        self.check_setting(key)?;
         if local && self.active.is_none() { return Ok(()); }
         let value = change.as_ref().unwrap_or_else(|| self.settings.reset_value(key)).clone();
         if key == Key::Autocommit && value == Setting::Bool(true) && !self.autocommit() {

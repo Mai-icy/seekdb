@@ -124,6 +124,11 @@ impl Access<'_> {
         Ok(latest.catalog_generation().is_none_or(|version| version > self.snapshot.version()))
     }
 
+    pub(crate) fn replica(&self) -> bool {
+        matches!(self.settings.and_then(|(_, s)| s.get(variables::Key::SessionReplicationRole)),
+            Some(variables::Value::Text(role)) if role == "replica")
+    }
+
     fn actor(&self) -> error::Result<Oid> {
         match self.settings {
             Some((_, settings)) => Ok(Oid(settings.current_role())),
@@ -345,7 +350,7 @@ impl Access<'_> {
                 None
             };
             let rules = match kind {
-                Some(kind) => relation.write_rules(views::event(kind))?,
+                Some(kind) => relation.write_rules(views::event(kind), self.replica())?,
                 None => Vec::new(),
             };
             let route = if let Some(kind) = kind.filter(|_| relation.is_view()) {

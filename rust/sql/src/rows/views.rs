@@ -81,7 +81,7 @@ impl Access<'_> {
                     true,
                 )?;
                 let route = if relation.is_view() {
-                    if relation.write_rules(event(kind))?.iter().any(|r| r.instead && r.condition.is_none()) {
+                    if relation.write_rules(event(kind), self.replica())?.iter().any(|r| r.instead && r.condition.is_none()) {
                         return Err(sql_error::unsupported());
                     }
                     self.writable_view(relation, kind, depth + 1)?
@@ -93,7 +93,7 @@ impl Access<'_> {
                         // The caller's own SELECT grants govern error details,
                         // even when the view owner authorizes the write.
                         base_reads: relation.column_access(self.actor()?, None, Privileges::default(), true)?,
-                        rules: relation.write_rules(event(kind))?,
+                        rules: relation.write_rules(event(kind), self.replica())?,
                         base: relation.open_for_write(self.path)?,
                         views: Vec::new(),
                     }
@@ -106,7 +106,7 @@ impl Access<'_> {
             .views
             .push(WriteView::new(&view, kind, mapping, access)?);
         // View rules refer to this layer, but the write uses physical columns.
-        let mut rules = view.write_rules(event(kind))?;
+        let mut rules = view.write_rules(event(kind), self.replica())?;
         for rule in &mut rules {
             crate::write::map_view_rule(rule, &route.views)?;
         }

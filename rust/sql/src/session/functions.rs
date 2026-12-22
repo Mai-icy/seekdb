@@ -631,6 +631,7 @@ Ok(self.access.resolver()?.constraint_definition(
             (SetConfig, [name, value, local]) =>{let name=name.as_bytes().ok().flatten().ok_or_else(||sql_error::invalid_row())?;
 
                 let key = Session::session_key(name)?;
+                self.session.check_setting(key)?;
                 let mut pending = self.pending.borrow_mut();
                 let settings =
                     pending.get_or_insert_with(|| Box::new(self.session.settings.clone()));
