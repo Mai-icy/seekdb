@@ -950,3 +950,22 @@ fn new_array_image_applies_subscripts_to_old_in_assignment_order() {
     assert_eq!(rows, query(&mut s, "SELECT a FROM src").unwrap());
     assert_eq!(query(&mut s, "SELECT a[2] FROM history").unwrap(), vec![vec![ScalarValue::integer(6)]]);
 }
+
+#[test]
+fn joined_event_fires_rules_once_per_target_and_returns_the_changed_row() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut s = session(dir.path(), false);
+    run(&mut s, "CREATE TABLE src(id int PRIMARY KEY, n int)");
+    run(&mut s, "CREATE TABLE lookup(k int, n int)");
+    run(&mut s, "CREATE TABLE history(id int PRIMARY KEY, n int)");
+    run(&mut s, "INSERT INTO src VALUES (1,2), (2,4)");
+    run(&mut s, "INSERT INTO lookup VALUES (1,10), (1,10)");
+    run(&mut s, "CREATE RULE r AS ON UPDATE TO src DO ALSO INSERT INTO history VALUES (NEW.id, NEW.n-OLD.n)");
+    let rows = query(&mut s, "UPDATE src s SET n=s.n+l.n FROM lookup l WHERE s.id=l.k RETURNING n").unwrap();
+    assert_eq!(rows, vec![vec![ScalarValue::integer(12)]]);
+    assert_eq!(query(&mut s, "SELECT n FROM history").unwrap(), vec![vec![ScalarValue::integer(10)]]);
+    run(&mut s, "CREATE RULE d AS ON DELETE TO src DO ALSO DELETE FROM history WHERE id=OLD.id");
+    affected(&mut s, "DELETE FROM src USING lookup l WHERE src.id=l.k", "DELETE", 1);
+    ids(&mut s, "src", &[2]);
+    ids(&mut s, "history", &[]);
+}

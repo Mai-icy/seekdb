@@ -41,9 +41,35 @@ enum Product {
     Read(crate::write::ReadAction),
 }
 
+struct WriteInput {
+    read: super::ReadPlan,
+    keyed: bool,
+}
+
+impl WriteInput {
+    fn for_each(
+        &self,
+        parameters: &[ScalarValue],
+        access: &Access<'_>,
+        control: ExecContext<'_>,
+        eval: scalar::EvalContext<'_>,
+        mut run: impl FnMut(&[ScalarValue]) -> error::Result<()>,
+    ) -> error::Result<()> {
+        let mut keys = crate::write::WriteKeys::new(self.keyed);
+        self.read.execute(parameters, access, control, eval, |mut batches| {
+            while let Some(batch) = batches.next_batch(std::num::NonZeroUsize::new(64).unwrap())? {
+                for row in batch {
+                    if keys.accept(&row)? { run(&row)? }
+                }
+            }
+            Ok(())
+        })
+    }
+}
+
 pub(super) struct WritePlan {
     commands: Vec<Product>,
-    source: Option<super::ReadPlan>,
+    source: Option<WriteInput>,
     kind: crate::WriteKind,
     input_types: Vec<Option<sql_types::SqlType>>,
 }
@@ -56,8 +82,13 @@ impl WritePlan {
     ) -> error::Result<Self> {
         let (node, returning) = write.node.split_returning();
         let write = crate::WriteSource { node, ..write };
-        let Some(query) = write.node.insert_select() else {
-            return Self::compile_commands(access, write, types, returning);
+        let joined = crate::write::joined_nodes(access.resolver()?, node)?;
+        let query = match &joined {
+            Some((_, query)) => query,
+            None => match node.insert_select() {
+                Some(select) => select,
+                None => return Self::compile_commands(access, write, types, returning),
+            },
         };
         let source = super::compile_read(access, crate::QuerySource {
             node: query, source: write.source, settings: write.settings,
@@ -73,7 +104,11 @@ impl WritePlan {
                 }
             }
         }
-        let node = write.node.insert_parameter_row(columns.len()).ok_or_else(sql_error::unsupported)?;
+        let keyed = joined.is_some();
+        let node = match joined {
+            Some((template, _)) => template,
+            None => write.node.insert_parameter_row(columns.len()).ok_or_else(sql_error::unsupported)?,
+        };
         // MERGE reuses INSERT assignments, but must never fire INSERT rules.
         // PostgreSQL rejects any non-SELECT rule on the MERGE target.
         if write.node.kind() == parser::NodeKind::Merge {
@@ -90,7 +125,7 @@ impl WritePlan {
         }
         let mut plan = Self::compile_commands(access, crate::WriteSource { node: &node, ..write },
             crate::catalog::Parameters::Prepared(&types), returning)?;
-        plan.source = Some(source);
+        plan.source = Some(WriteInput { read: source, keyed });
         Ok(plan)
     }
 
@@ -176,7 +211,7 @@ impl WritePlan {
 
     pub(super) fn parameter_types(&self, count: usize) -> Vec<Option<sql_types::SqlType>> {
         match &self.source {
-            Some(source) => source.parameter_types(count),
+            Some(source) => source.read.parameter_types(count),
             None if !self.input_types.is_empty() => self.input_types.clone(),
             None => self.commands.iter().find_map(|command| match command {
                 Product::Write(command) => Some(command.target.parameter_types(count)),
@@ -189,7 +224,7 @@ impl WritePlan {
 impl Command {
     fn execute(
         &self,
-        input: (Option<&super::ReadPlan>, &[ScalarValue]),
+        input: (Option<&WriteInput>, &[ScalarValue]),
         access: &Access<'_>,
         writer: &mut Writer<'_>,
         table: &catalog::Relation,
@@ -202,13 +237,9 @@ impl Command {
                 .map(|counts| self.target.affected(counts));
         };
         let mut changed = 0;
-        source.execute(parameters, access, control, eval, |mut batches| {
-            while let Some(batch) = batches.next_batch(std::num::NonZeroUsize::new(64).unwrap())? {
-                for row in batch {
-                    let counts = self.target.execute_with_access(Some(access), self.output.as_ref(), writer, table, &row, eval, control)?;
-                    changed += self.target.affected(counts);
-                }
-            }
+        source.for_each(parameters, access, control, eval, |row| {
+            let counts = self.target.execute_with_access(Some(access), self.output.as_ref(), writer, table, row, eval, control)?;
+            changed += self.target.affected(counts);
             Ok(())
         })?;
         Ok(changed)
@@ -345,13 +376,8 @@ impl Session {
                     functions.evaluate(|eval| {
                         if read.uses_input {
                             if let Some(source) = &plan.source {
-                                return source.execute(&parameters, access, control, eval, |mut batches| {
-                                    while let Some(batch) = batches.next_batch(std::num::NonZeroUsize::new(64).unwrap())? {
-                                        for row in batch {
-                                            read.run(access, writer, &row, eval, control)?;
-                                        }
-                                    }
-                                    Ok(())
+                                return source.for_each(&parameters, access, control, eval, |row| {
+                                    read.run(access, writer, row, eval, control)
                                 });
                             }
                         }

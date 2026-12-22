@@ -84,21 +84,9 @@ impl Session {
             .map(|node| scope.condition(node, context, &snapshot))
             .transpose()?;
         let images = DmlRuleScope::new(&source, event, context)?.query_images();
-        let joined = syntax.actions.iter().map(|node| {
-            let node = node.split_returning().0;
-            let Some(base) = node.joined_target() else { return Ok(None) };
-            let target = binding::write_target(base).ok_or_else(sql_error::unsupported)?;
-            let name = crate::rows::table_name((&target.source).into())?;
-            let relation = resolver.relation(name)?.ok_or(catalog::Error::TableNotFound)?;
-            if relation.is_view() { return Err(sql_error::unsupported()) }
-            let table = relation.open()?;
-            let id = table.codec().columns()[table.codec().primary_slot()].id;
-            let metadata = table.metadata();
-            let key = metadata.columns.iter().find(|c| c.id == id && c.visibility == catalog_types::ColumnVisibility::Visible)
-                .ok_or_else(sql_error::unsupported)?;
-            if table.has_descendants() { return Err(sql_error::unsupported()) }
-            node.joined_write(&key.name).map(Some).ok_or_else(sql_error::unsupported)
-        }).collect::<error::Result<Vec<_>>>()?;
+        let joined = syntax.actions.iter()
+            .map(|node| crate::write::joined_nodes(resolver, node.split_returning().0))
+            .collect::<error::Result<Vec<_>>>()?;
         let queries = syntax.actions.iter().map(|node| {
             let (node, _) = node.split_returning();
             if node.as_query().is_some() {

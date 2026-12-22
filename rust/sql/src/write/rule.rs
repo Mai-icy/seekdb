@@ -438,17 +438,13 @@ pub(super) fn execute(
     };
     match input.as_ref() {
         Input::Query { plan, keyed } => {
-            let mut seen = std::collections::HashSet::new();
+            let mut keys = super::WriteKeys::new(*keyed);
             let reader = access.ok_or_else(sql_error::unsupported)?;
             plan.execute(parameters, reader, control, eval, |mut batches| {
                 while let Some(batch) = batches.next_batch(std::num::NonZeroUsize::new(64).unwrap())? {
                     for row in batch {
                         control.check()?;
-                        // PostgreSQL modifies a target row at most once in a joined write.
-                        if *keyed {
-                            let key = row_store::equality_key(&row[..1])?.ok_or(catalog::Error::InvalidCatalog)?;
-                            if !seen.insert(key) { continue }
-                        }
+                        if !keys.accept(&row)? { continue }
                         args.truncate(parameters.len());
                         args.extend(row);
                         let (matched, changed) = execute(rest, access, &args, writer, eval, control, run)?;

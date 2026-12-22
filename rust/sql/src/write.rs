@@ -29,6 +29,43 @@ pub(crate) use view::{WriteView, ViewCheck};
 pub use binding::WriteKind;
 pub use codegen::{ColumnDefault, WriteColumn};
 
+/// A joined write needs a stable visible key. Inherited tables may have
+/// overlapping keys, so one key alone cannot identify the physical row.
+pub(crate) fn joined_nodes(
+    resolver: catalog::Resolver<'_, '_>,
+    node: &parser::Node,
+) -> error::Result<Option<(parser::Node, parser::Node)>> {
+    let Some(base) = node.joined_target() else { return Ok(None) };
+    let target = binding::write_target(base).ok_or_else(sql_error::unsupported)?;
+    let name = crate::rows::table_name((&target.source).into())?;
+    let relation = resolver.relation(name)?.ok_or(catalog::Error::TableNotFound)?;
+    if relation.is_view() { return Err(sql_error::unsupported()) }
+    let table = relation.open()?;
+    let id = table.codec().columns()[table.codec().primary_slot()].id;
+    let metadata = table.metadata();
+    let key = metadata.columns.iter().find(|c| c.id == id && c.visibility == catalog_types::ColumnVisibility::Visible)
+        .ok_or_else(sql_error::unsupported)?;
+    if table.has_descendants() { return Err(sql_error::unsupported()) }
+    node.joined_write(&key.name).map(Some).ok_or_else(sql_error::unsupported)
+}
+
+/// One target can match multiple rows of the joined input. INSERT and
+/// standalone query actions, in contrast, must preserve duplicates.
+pub(crate) struct WriteKeys(Option<std::collections::HashSet<Vec<u8>>>);
+
+impl WriteKeys {
+    pub fn new(keyed: bool) -> Self {
+        Self(keyed.then(std::collections::HashSet::new))
+    }
+
+    pub fn accept(&mut self, row: &[values::ScalarValue]) -> error::Result<bool> {
+        let Some(seen) = &mut self.0 else { return Ok(true) };
+        let column = row.get(..1).ok_or(catalog::Error::InvalidCatalog)?;
+        let key = row_store::equality_key(column)?.ok_or(catalog::Error::InvalidCatalog)?;
+        Ok(seen.insert(key))
+    }
+}
+
 pub(crate) struct WriteTable<T> {
     pub rules: Vec<catalog::WriteRule>,
     pub via_view: bool,
