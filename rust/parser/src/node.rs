@@ -1148,3 +1148,28 @@ impl Node {
         Self::new(Kind::Select, children).value(u64::from(query.parenthesized)).expression(0, 0)
     }
 }
+
+impl Node {
+    /// Expand OLD.* and NEW.* without flattening the rest of the SELECT.
+    pub fn expand_rule_projection<'a>(&self, fields: impl Fn(&[u8]) -> Option<Vec<&'a [u8]>>) -> Self {
+        let mut query = self.copy_subtree();
+        let Some(project) = query.children.iter_mut().find(|n| n.kind == Kind::ProjectList) else {
+            return query;
+        };
+        for item in std::mem::take(&mut project.children) {
+            let expr = crate::query::projection_expression(&item);
+            if let Some([name]) = expr.wildcard_path() {
+                if let Some(columns) = fields(name.as_text()) {
+                    for column in columns {
+                        let field = Self::new(Kind::Ident, vec![]).bytes(column.to_vec()).at(expr.start, expr.end);
+                        let value = Self::new(Kind::Column, vec![name.copy_subtree(), field]).at(expr.start, expr.end);
+                        project.children.push(Self::projection(value, None));
+                    }
+                    continue;
+                }
+            }
+            project.children.push(item);
+        }
+        query
+    }
+}

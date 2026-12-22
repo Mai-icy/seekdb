@@ -336,8 +336,9 @@ impl Access<'_> {
                     return Err(engine::TransactionError::Outcome(error::transaction::Failure::StaleSchema).into());
                 }
                 let kind = kind.ok_or_else(sql_error::unsupported)?;
-                let actor = if rule.view.is_some() { self.actor()? } else { rule.owner };
-                relation.column_access(actor, rule.view, views::privilege(kind), true)?
+                // DML rules run with the rule owner's relation privileges,
+                // including rules attached to security-invoker views.
+                relation.column_access(rule.owner, None, views::privilege(kind), true)?
             } else if let Some(kind) = kind {
                 relation.column_access(self.actor()?, None, views::privilege(kind), true)?
             } else {
@@ -374,7 +375,7 @@ impl Access<'_> {
                 }
                 self.writable_view(relation, kind, 0)?
             } else {
-                if !insert && relation.has_ordinary_children() {
+                if !insert && relation.has_ordinary_children() && !action.is_some_and(|r| r.only) {
                     if !rules.is_empty() || action.is_some() { return Err(sql_error::unsupported()); }
                     if let Some(children) = descendants {
                         let family = relation.open_for_scan()?;
@@ -488,6 +489,7 @@ impl ReadCatalog for &Access<'_> {
         &mut self,
         reference: &query::RelationRef<'_>,
         via: Option<Oid>,
+        rule_owner: Option<Oid>,
         checks: &mut crate::select::ColumnChecks,
     ) -> error::Result<ReadSource<Source, Box<query::Query<'static>>>> {
         let name = table_name(TableReference {
@@ -495,7 +497,7 @@ impl ReadCatalog for &Access<'_> {
             name: &reference.name,
         })?;
         self.read_relation(name, |r| {
-            checks.add(&r, self.actor()?, via)?;
+            checks.add(&r, rule_owner.unwrap_or(self.actor()?), via)?;
             if r.oid() != reference.id || r.revision()? != reference.version {
                 return Err(
                     catalog::Error::Transaction(error::transaction::Failure::StaleSchema)

@@ -186,7 +186,7 @@ impl<E> Rewriter<E> {
     pub fn expand_views(
         &self,
         block: &mut Query<'_>,
-        views: &std::collections::BTreeSet<query::codec::Oid>,
+        views: Option<&std::collections::BTreeSet<query::codec::Oid>>,
         mut resolve: impl FnMut(
             &query::RelationRef<'_>,
             Option<query::codec::Oid>,
@@ -194,7 +194,7 @@ impl<E> Rewriter<E> {
     ) -> Result<(), E> {
         let mut visited = 0;
         expand_block(block, &mut |reference, path| {
-            if path.is_empty() && !views.contains(&reference.id) {
+            if path.is_empty() && views.is_some_and(|ids| !ids.contains(&reference.id)) {
                 return Ok(None);
             }
             self.visit(path, &reference.id, &mut visited)?;

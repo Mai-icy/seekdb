@@ -62,7 +62,12 @@ pub enum WriteKind {
 #[derive(serde::Serialize, serde::Deserialize)]
 pub enum BoundStatement<'sql, T = ()> {
     Query(Box<super::Query<'sql>>),
-    Insert { target: T, rows: Vec<Vec<Assignment>> },
+    Insert {
+        target: T,
+        /// A query source supplies one output tuple to the assignment template.
+        source: Option<Box<super::Query<'sql>>>,
+        rows: Vec<Vec<Assignment>>,
+    },
     Update { target: T, filter: Vec<Predicate>, assignments: Vec<Assignment> },
     Delete { target: T, filter: Vec<Predicate> },
 }
@@ -95,7 +100,7 @@ impl<'sql, T> BoundStatement<'sql, T> {
     pub fn into_write(self) -> Result<(T, BoundStatement<'sql>), Box<super::Query<'sql>>> {
         Ok(match self {
             Self::Query(query) => return Err(query),
-            Self::Insert { target, rows } => (target, BoundStatement::Insert { target: (), rows }),
+            Self::Insert { target, source, rows } => (target, BoundStatement::Insert { target: (), source, rows }),
             Self::Update { target, filter, assignments } => {
                 (target, BoundStatement::Update { target: (), filter, assignments })
             }
@@ -108,7 +113,7 @@ impl<'sql> BoundStatement<'sql> {
     pub fn with_target<T>(self, target: T) -> BoundStatement<'sql, T> {
         match self {
             Self::Query(query) => BoundStatement::Query(query),
-            Self::Insert { rows, .. } => BoundStatement::Insert { target, rows },
+            Self::Insert { source, rows, .. } => BoundStatement::Insert { target, source, rows },
             Self::Update { filter, assignments, .. } => BoundStatement::Update { target, filter, assignments },
             Self::Delete { filter, .. } => BoundStatement::Delete { target, filter },
         }

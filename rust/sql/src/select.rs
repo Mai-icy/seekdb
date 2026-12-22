@@ -84,6 +84,7 @@ pub(crate) trait ReadCatalog {
         &mut self,
         _: &RelationRef<'_>,
         _via: Option<catalog_types::Oid>,
+        _rule_owner: Option<catalog_types::Oid>,
         _checks: &mut ColumnChecks,
     ) -> error::Result<ReadSource<Self::Metadata, Box<query::Query<'static>>>> {
         Err(sql_error::unsupported())
@@ -364,6 +365,7 @@ pub(crate) enum SelectPurpose<'a> {
 pub(crate) struct AnalyzedSelect<'sql, C: ReadCatalog> {
     pub(crate) query: Box<query::Query<'sql>>,
     views: std::collections::BTreeSet<catalog_types::Oid>,
+    rule_owner: Option<catalog_types::Oid>,
     catalog: C,
     tables: Vec<ReadTable<C::Table>>,
     parallel: bool,
@@ -438,6 +440,7 @@ pub(crate) fn analyze_select<'sql, C: ReadCatalog>(
     Ok(AnalyzedSelect {
         query: bound,
         views,
+        rule_owner: None,
         catalog,
         tables,
         parallel,
@@ -463,6 +466,26 @@ impl<C: ReadCatalog> AnalyzedSelect<'_, C> {
     }
 }
 
+pub(crate) fn plan_rule_source(
+    access: &crate::rows::Access<'_>,
+    query: Box<query::Query<'static>>,
+    owner: catalog_types::Oid,
+) -> error::Result<CompiledQuery<crate::rows::BindingId, catalog_types::Oid>> {
+    let resolver = access.resolver()?;
+    for oid in query.called_functions() {
+        resolver.require_execute(oid)?;
+    }
+    AnalyzedSelect {
+        query,
+        views: Default::default(),
+        rule_owner: Some(owner),
+        catalog: access,
+        tables: Vec::new(),
+        parallel: false,
+        timeout_hint_us: None,
+    }.plan(resolver)
+}
+
 /// EXPLAIN can inspect the actual expanded tree before optimization consumes it.
 pub(crate) fn plan_observing_rewrite<C: ReadCatalog>(
     resolver: ::catalog::Resolver<'_, '_>,
@@ -472,6 +495,7 @@ pub(crate) fn plan_observing_rewrite<C: ReadCatalog>(
     let AnalyzedSelect {
         query: bound,
         views,
+        rule_owner,
         mut catalog,
         mut tables,
         parallel,
@@ -487,10 +511,13 @@ pub(crate) fn plan_observing_rewrite<C: ReadCatalog>(
                     catalog.restrict_scan(&table.handle, &bound.filter)?;
                 }
             }
-            if !views.is_empty() {
+            if !views.is_empty() || rule_owner.is_some() {
                 let mut checks = ColumnChecks::default();
-                crate::REWRITER.expand_views(bound, &views, |reference, parent| {
-                    match catalog.stored_source(reference, parent, &mut checks)? {
+                // A stored action has no pre-bound base tables. Resolve all
+                // its range table entries on the firing statement's snapshot.
+                let roots = rule_owner.is_none().then_some(&views);
+                crate::REWRITER.expand_views(bound, roots, |reference, parent| {
+                    match catalog.stored_source(reference, parent, rule_owner, &mut checks)? {
                         ReadSource::Base(table) => {
                             tables.push(table.authorize(&mut catalog)?);
                             Ok(None)

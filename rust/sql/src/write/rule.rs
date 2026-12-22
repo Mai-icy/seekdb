@@ -35,6 +35,7 @@ pub(super) struct Projection {
 
 pub(super) enum Input {
     Values(Vec<Projection>),
+    Query(Box<crate::CompiledQuery<BindingId, catalog::Oid>>),
     Scan {
         source: catalog::Relation,
         rows: WriteRows,
@@ -71,9 +72,9 @@ fn expressions(write: &mut BoundStatement, mut visit: impl FnMut(&mut Expr)) {
 
 pub(crate) fn map_view_rule(rule: &mut catalog::WriteRule, views: &[WriteView]) -> error::Result<()> {
     let mut failure = None;
-    let mut map = |expr: &mut Expr| {
-        expr.substitute_columns(&mut |mut var, _| {
-            if var.relation == TARGET {
+    let mut map = |expr: &mut Expr, depth: usize| {
+        expr.substitute_columns(&mut |mut var, levels| {
+            if levels != depth || var.relation == TARGET {
                 return None;
             }
             let mut id = var.catalog_id()?.0;
@@ -87,14 +88,18 @@ pub(crate) fn map_view_rule(rule: &mut catalog::WriteRule, views: &[WriteView]) 
                 }
             }
             var.identity = ColumnIdentity::Catalog(CatalogColumnId(id));
-            Some(Expr::Column(ColumnRef::Column(var)))
+            let value = ColumnRef::Column(var);
+            Some(if depth == 0 { Expr::Column(value) } else { Expr::OuterColumn { levels, value } })
         })
     };
     if let Some(expr) = &mut rule.condition {
-        map(expr);
+        map(expr, 0);
     }
     for action in &mut rule.actions {
-        expressions(&mut action.statement, &mut map);
+        expressions(&mut action.statement, |expr| map(expr, 0));
+        if let BoundStatement::Insert { source: Some(query), .. } = &mut action.statement {
+            query::codec::rule::source_expressions(query, 1, &mut map);
+        }
     }
     failure.map_or(Ok(()), Err)
 }
@@ -200,6 +205,14 @@ pub(super) fn exclude<T>(
     Ok(Vec::new())
 }
 
+fn bind_slots(expr: &mut Expr, offset: usize) {
+    if let Expr::OutputRef { index, return_type: Some(ty), .. } = expr {
+        *expr = Expr::Parameter(BoundParameter::Value { index: offset + index.0, parameter_type: ty.clone() });
+    } else {
+        expr.for_each_child_mut(|child| bind_slots(child, offset));
+    }
+}
+
 pub(crate) fn fire_rule(
     access: &Access<'_>,
     parent: &WriteTarget<BindingId>,
@@ -212,9 +225,11 @@ pub(crate) fn fire_rule(
     let resolver = access.resolver()?;
     let mut references: Vec<Var> = Vec::new();
     let mut calls = std::collections::BTreeSet::new();
-    expressions(&mut action, |expr| {
-        calls.extend(expr.called_functions());
-        expr.substitute_columns(&mut |var, _| {
+    let source = match &mut action {
+        BoundStatement::Insert { source, .. } => source.take(),
+        _ => None,
+    };
+    let mut capture = |var: Var| {
             if var.relation == TARGET {
                 return None;
             }
@@ -226,22 +241,45 @@ pub(crate) fn fire_rule(
                 index: parent.parameters + index,
                 parameter_type: var.column_type.sql_type,
             }))
-        });
+    };
+    expressions(&mut action, |expr| {
+        calls.extend(expr.called_functions());
+        expr.substitute_columns(&mut |var, _| capture(var));
     });
+    let query = source.map(|mut source| {
+        query::codec::rule::source_expressions(&mut source, 1, &mut |expr, depth| {
+            expr.substitute_columns(&mut |var, levels| {
+                if levels == depth { capture(var) } else { None }
+            });
+        });
+        crate::select::plan_rule_source(access, source, rule.owner)
+    }).transpose()?;
     for oid in calls {
         resolver.require_execute(oid)?;
     }
     if let Some(grants) = &table.access {
         super::check_write_columns(grants, &action)?;
     }
-    super::apply_identity_override(&table, &mut action, None)?;
-    let mut next = super::statement(table, Vec::new(), action, parent.parameters + references.len());
+    let dependent = !references.is_empty() || condition.is_some();
+    let mut width = if dependent { parent.parameters + references.len() } else { 0 };
+    if let Some(plan) = &query {
+        expressions(&mut action, |expr| bind_slots(expr, width));
+        width += plan.columns().len();
+    }
+    let overriding = rule.overriding.map(|kind| match kind {
+        query::codec::rule::Overriding::User => parser::IdentityOverride::User,
+        query::codec::rule::Overriding::System => parser::IdentityOverride::System,
+    });
+    let checks = super::prepare_target(resolver, &table, &mut action, overriding)?;
+    let mut next = super::statement(table, checks, action, width);
     let target = &mut next.target_mut().ok_or(catalog::Error::InvalidCatalog)?.data;
     // An independent action is a statement in its own right. It must run
     // once even if an INSERT SELECT supplies many rows or no rows at all.
-    if references.is_empty() && condition.is_none() {
+    if !dependent {
         target.uses_input = false;
-        target.parameters = 0;
+        if let Some(plan) = query {
+            target.inputs.push(Arc::new(Input::Query(Box::new(plan))));
+        }
         return Ok(next);
     }
     target.uses_input = parent.uses_input;
@@ -294,11 +332,15 @@ pub(crate) fn fire_rule(
         }
     };
     target.inputs.push(Arc::new(input));
+    if let Some(plan) = query {
+        target.inputs.push(Arc::new(Input::Query(Box::new(plan))));
+    }
     Ok(next)
 }
 
 pub(super) fn execute(
     inputs: &[Arc<Input>],
+    access: Option<&Access<'_>>,
     parameters: &[ScalarValue],
     writer: &mut Writer<'_>,
     eval: EvalContext<'_>,
@@ -326,12 +368,28 @@ pub(super) fn execute(
         for value in &plan.values {
             args.push(value.evaluate_with_values(row, parameters, eval)?);
         }
-        let (matched, changed) = execute(rest, &args, writer, eval, control, run)?;
+        let (matched, changed) = execute(rest, access, &args, writer, eval, control, run)?;
         totals.0 += matched;
         totals.1 += changed;
         Ok(())
     };
     match input.as_ref() {
+        Input::Query(plan) => {
+            let reader = access.ok_or_else(sql_error::unsupported)?;
+            plan.execute(parameters, reader, control, eval, |mut batches| {
+                while let Some(batch) = batches.next_batch(std::num::NonZeroUsize::new(64).unwrap())? {
+                    for row in batch {
+                        control.check()?;
+                        args.truncate(parameters.len());
+                        args.extend(row);
+                        let (matched, changed) = execute(rest, access, &args, writer, eval, control, run)?;
+                        totals.0 += matched;
+                        totals.1 += changed;
+                    }
+                }
+                Ok(())
+            })?;
+        }
         Input::Scan {
             source,
             rows,

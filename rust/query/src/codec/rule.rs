@@ -22,15 +22,25 @@ pub const TARGET: RelationIndex = RelationIndex(0);
 pub const OLD: RelationIndex = RelationIndex(1);
 pub const NEW: RelationIndex = RelationIndex(2);
 
-/// Stored actions own their expressions and identify the target by catalog OID.
-pub type Action = BoundStatement<'static, Oid>;
-
-pub struct Definition {
-    pub condition: Option<Expr>,
-    pub actions: Vec<Action>,
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
+pub enum Overriding {
+    User,
+    System,
 }
 
-impl Definition {
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct ActionTarget {
+    pub oid: Oid,
+    pub only: bool,
+    pub overriding: Option<Overriding>,
+}
+
+pub struct Definition<'sql> {
+    pub condition: Option<Expr>,
+    pub actions: Vec<BoundStatement<'sql, ActionTarget>>,
+}
+
+impl Definition<'_> {
     pub fn encode<C: Catalog>(
         mut self,
         owner: Oid,
@@ -50,6 +60,9 @@ impl Definition {
         Ok((text(qual)?, text(actions)?, refs))
     }
 
+}
+
+impl Definition<'static> {
     pub fn decode<C: Catalog>(
         owner: Oid,
         event: RuleEvent,
@@ -68,6 +81,9 @@ impl Definition {
         Ok((definition, refs))
     }
 
+}
+
+impl Definition<'_> {
     fn walk<C: Catalog>(
         &mut self,
         owner: Oid,
@@ -102,7 +118,17 @@ impl Definition {
             cx.expr(expr)?;
         }
         for action in &mut self.actions {
-            let target = *action.target().ok_or(Error::InvalidDefinition)?;
+            let target = action.target().ok_or(Error::InvalidDefinition)?.oid;
+            cx.levels[0].targets = 0;
+            if let BoundStatement::Insert { source: Some(query), rows, .. } = action {
+                if rows.len() != 1 || query.projection.len() != rows[0].len() {
+                    return Err(Error::InvalidDefinition);
+                }
+                cx.row_expression = false;
+                cx.query(query)?;
+                cx.row_expression = true;
+                cx.levels[0].targets = query.projection.len();
+            }
             cx.register(target)?;
             cx.levels[0].slots[TARGET.0] = match action {
                 BoundStatement::Insert { .. } => Slot::Output(0),
@@ -175,5 +201,52 @@ impl Definition {
             cx.references.relations.remove(&owner);
         }
         Ok(cx.references)
+    }
+}
+
+/// Visit expressions with their distance from the rule scope. A subquery can
+/// have ordinary correlations as well as references to the event images.
+pub fn source_expressions(query: &mut Query<'_>, depth: usize, visit: &mut impl FnMut(&mut Expr, usize)) {
+    for target in &mut query.projection {
+        visit(&mut target.expression, depth);
+    }
+    for test in query.filter.iter_mut().chain(&mut query.having) {
+        test.for_each_child_mut(|e| visit(e, depth));
+    }
+    for (_, node) in &mut query.sources.nodes {
+        if let Source::Join { conditions, .. } = node {
+            for test in conditions {
+                test.for_each_child_mut(|e| visit(e, depth));
+            }
+        }
+    }
+    for key in query.order.iter_mut().chain(query.grouping.iter_mut().flat_map(|g| &mut g.keys)) {
+        visit(&mut key.expression, depth);
+    }
+    if let Some(limit) = &mut query.limit {
+        for value in limit.count.iter_mut().chain(&mut limit.offset) {
+            visit(&mut value.expression, depth);
+        }
+    }
+    for entry in &mut query.relations {
+        match entry {
+            RangeTableEntry::Derived { query, .. } => source_expressions(query, depth + 1, visit),
+            RangeTableEntry::Values { cells, .. } => cells.iter_mut().for_each(|e| visit(e, depth)),
+            _ => {}
+        }
+    }
+    for child in query.subqueries.iter_mut().chain(query.common_tables.iter_mut().map(|cte| &mut cte.query)) {
+        source_expressions(child, depth + 1, visit);
+    }
+    if let Some(set) = &mut query.set {
+        match &mut set.input {
+            SetInput::Compound(branches) => {
+                for branch in branches {
+                    source_expressions(&mut branch.query, depth + 1, visit);
+                }
+            }
+            SetInput::Values { rows, .. } => rows.iter_mut().for_each(|e| visit(e, depth)),
+            SetInput::Recursive(_) => {}
+        }
     }
 }

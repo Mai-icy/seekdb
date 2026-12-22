@@ -70,8 +70,8 @@ impl CatalogEdit<'_> {
             return Err(Error::RuleExists(name.into(), relation.table.into()));
         }
         for (name, action) in targets.into_iter().zip(&body.actions) {
-            let target = self.lock_definition(name, &["r", "p"], ObjectLockMode::RowExclusive)?;
-            if action.target() != Some(&target.oid)
+            let target = self.lock_definition(name, &["r", "p", "v"], ObjectLockMode::RowExclusive)?;
+            if action.target().map(|t| t.oid) != Some(target.oid)
                 || target.oid < Oid(crate::FIRST)
                 || (owner.relpersistence != "t" && target.relpersistence == "t")
             {
@@ -81,6 +81,7 @@ impl CatalogEdit<'_> {
         let (ev_qual, ev_action, refs) = body
             .encode(owner.oid, event, &w.read.resolver())
             .map_err(|_| Error::UnsupportedView)?;
+        self.lock_references(&refs)?;
         let (oid, ev_enabled) = match &previous {
             Some(old) => (old.oid, old.ev_enabled.clone()),
             None => (w.oid()?, "O".into()),

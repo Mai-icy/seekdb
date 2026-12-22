@@ -18,7 +18,7 @@ use super::{missing_object, Ddl, Notices, Session};
 use crate::catalog::{Parameters, Snapshot};
 use binding::{DmlRuleScope, StatementContext};
 use catalog::{Resolver, TableName};
-use query::codec::rule::Definition;
+use query::codec::rule::{ActionTarget, Definition, Overriding};
 
 pub(super) fn drop_rule(
     ddl: &Ddl<'_>,
@@ -54,13 +54,16 @@ pub(super) fn drop_rule(
 }
 
 impl Session {
-    pub(super) fn bind_rule<'a>(
+    pub(super) fn create_rule<'a>(
         &self,
+        ddl: &Ddl<'_>,
         relation: catalog::ResolvedRelation<'a, 'a>,
         resolver: Resolver<'a, 'a>,
         syntax: parser::RuleSyntax<'a>,
         sql: &[u8],
-    ) -> error::Result<catalog::RuleDefinition<TableName<'a>>> {
+        rule_name: &str,
+        replace: bool,
+    ) -> error::Result<()> {
         let event = syntax.event;
         let owner = relation.name();
         let source = if relation.is_view() {
@@ -80,36 +83,105 @@ impl Session {
             .condition
             .map(|node| scope.condition(node, context, &snapshot))
             .transpose()?;
+        let images = DmlRuleScope::new(&source, event, context)?.query_images();
+        let queries = syntax.actions.iter().map(|node| {
+            node.insert_select().filter(|_| node.insert_projection_row().is_none())
+                .map(|select| images.expand_query(select))
+        }).collect::<Vec<_>>();
         let mut actions = Vec::new();
         let mut targets = Vec::new();
-        for node in syntax.actions {
+        for (node, select) in syntax.actions.iter().zip(&queries) {
             let target = binding::write_target(node).ok_or_else(sql_error::unsupported)?;
-            if target.source.only || node.identity_override().is_some() {
-                return Err(sql_error::unsupported());
-            }
             let name = crate::rows::table_name((&target.source).into())?;
             let relation = resolver.relation(name)?.ok_or(catalog::Error::TableNotFound)?;
-            let table = relation.open()?.metadata();
-            let name = relation.name();
-            let catalog =
-                crate::write::write_snapshot(resolver, Parameters::Simple, &table, name.table.as_bytes());
-            let context = StatementContext {
-                query: scope.context(settings.binding(&table.schema, false)),
-                safe_updates: false,
+            let table = if relation.is_view() {
+                crate::rows::view_metadata(&relation)?
+            } else {
+                relation.open()?.metadata()
             };
-            let statement = target
-                .bind(node, sql, context, &catalog)?
-                .ok_or_else(sql_error::unsupported)?;
+            let name = relation.name();
+            let statement = if let Some(select) = select {
+                let tree = bind_source(resolver, select, sql, images.context(context))?;
+                let types = tree.projection.iter().map(|t| t.sql_type.clone()).collect::<Vec<_>>();
+                let template = node.insert_parameter_row(types.len()).ok_or_else(sql_error::unsupported)?;
+                let catalog = crate::write::write_snapshot(resolver, Parameters::Prepared(&types), &table, name.table.as_bytes());
+                let context = StatementContext { query: settings.binding(&table.schema, false), safe_updates: false };
+                let Some(query::BoundStatement::Insert { mut rows, .. }) = target.bind(&template, sql, context, &catalog)? else {
+                    return Err(sql_error::unsupported());
+                };
+                for assignment in rows.iter_mut().flatten() {
+                    for expr in assignment.value.expressions_mut() {
+                        bind_output(expr, &tree)?;
+                    }
+                }
+                query::BoundStatement::Insert { target: (), source: Some(tree), rows }
+            } else {
+                let catalog = crate::write::write_snapshot(resolver, Parameters::Simple, &table, name.table.as_bytes());
+                let context = StatementContext {
+                    query: scope.context(settings.binding(&table.schema, false)),
+                    safe_updates: false,
+                };
+                target.bind(node, sql, context, &catalog)?.ok_or_else(sql_error::unsupported)?
+            };
             crate::write::validate_assignments(&table, &statement)?;
             targets.push(name);
-            actions.push(statement.with_target(table.id));
+            actions.push(statement.with_target(ActionTarget {
+                oid: table.id,
+                only: target.source.only,
+                overriding: node.identity_override().map(|kind| match kind {
+                    parser::IdentityOverride::System => Overriding::System,
+                    parser::IdentityOverride::User => Overriding::User,
+                }),
+            }));
         }
-        Ok(catalog::RuleDefinition {
+        ddl.create_rule(owner, rule_name, catalog::RuleDefinition {
             owner: source.id,
             event,
             instead: syntax.instead,
             targets,
             body: Definition { condition, actions },
-        })
+        }, replace)
+    }
+}
+
+fn bind_source<'q>(
+    resolver: Resolver<'_, '_>,
+    node: &'q parser::Node,
+    sql: &'q [u8],
+    context: binding::BindingContext<'q>,
+) -> error::Result<Box<query::Query<'q>>> {
+    use catalog_types::RelationLookup;
+    let snapshot = Snapshot::new(|name: &catalog_types::TableName<'_>| {
+        let table = crate::rows::table_name(crate::TableReference {
+            schema: name.schema_explicit.then_some(name.schema),
+            name: name.name,
+        })?;
+        let Some(relation) = resolver.relation(table)? else {
+            return Ok::<_, error::Error>(RelationLookup::Missing);
+        };
+        let metadata = if relation.is_view() {
+            crate::rows::view_metadata(&relation)?
+        } else {
+            relation.open()?.metadata()
+        };
+        Ok(RelationLookup::Table(metadata))
+    }, Parameters::Simple, resolver);
+    let Some(query::BoundStatement::Query(mut query)) = binding::bind_native_read(node, sql, context, &snapshot)? else {
+        return Err(sql_error::unsupported());
+    };
+    DmlRuleScope::correlate(&mut query);
+    Ok(query)
+}
+
+/// Keep any target coercion around the source slot, exactly as for an
+/// ordinary INSERT SELECT. Prepared parameter indexes are execution-local.
+fn bind_output(expr: &mut query::Expr, source: &query::Query<'_>) -> error::Result<()> {
+    use query::{BoundParameter, Expr, OutputOrdinal};
+    if let Expr::Parameter(BoundParameter::Prepare { index, .. } | BoundParameter::Value { index, .. }) = expr {
+        let slot = *index;
+        *expr = source.projection.get(slot).ok_or_else(sql_error::unsupported)?.reference(OutputOrdinal(slot));
+        Ok(())
+    } else {
+        expr.try_for_each_child_mut(|child| bind_output(child, source))
     }
 }

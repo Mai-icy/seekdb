@@ -103,3 +103,37 @@ impl DmlRuleScope {
         Ok(Some(expanded))
     }
 }
+
+// Keep the event namespace distinct from the query's local range table.
+// These temporary slots never leave binding.
+const IMAGE_START: usize = usize::MAX - 2;
+
+impl DmlRuleScope {
+    pub fn query_images(mut self) -> Self {
+        for image in &mut self.0 {
+            image.id.0 += IMAGE_START;
+        }
+        self
+    }
+
+    pub fn expand_query(&self, select: &Node) -> Node {
+        select.expand_rule_projection(|name| {
+            Some(self.image(name)?.columns.iter()
+                .filter(|c| c.visibility == ColumnVisibility::Visible)
+                .map(|c| c.name.as_slice()).collect())
+        })
+    }
+
+    pub fn correlate(query: &mut query::Query<'_>) {
+        use query::{codec::rule::source_expressions, ColumnRef};
+        source_expressions(query, 1, &mut |expr, depth| {
+            expr.substitute_columns(&mut |mut var, _| {
+                if var.relation.0 <= IMAGE_START {
+                    return None;
+                }
+                var.relation.0 -= IMAGE_START;
+                Some(Expr::OuterColumn { levels: depth, value: ColumnRef::Column(var) })
+            });
+        });
+    }
+}

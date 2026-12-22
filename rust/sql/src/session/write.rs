@@ -152,14 +152,14 @@ impl Command {
     ) -> error::Result<u64> {
         let (source, parameters) = if self.uses_input { input } else { (None, &[][..]) };
         let Some(source) = source else {
-            return self.target.execute(writer, table, parameters, eval, control)
+            return self.target.execute_with_access(Some(access), writer, table, parameters, eval, control)
                 .map(|counts| self.target.affected(counts));
         };
         let mut changed = 0;
         source.execute(parameters, access, control, eval, |mut batches| {
             while let Some(batch) = batches.next_batch(std::num::NonZeroUsize::new(64).unwrap())? {
                 for row in batch {
-                    let counts = self.target.execute(writer, table, &row, eval, control)?;
+                    let counts = self.target.execute_with_access(Some(access), writer, table, &row, eval, control)?;
                     changed += self.target.affected(counts);
                 }
             }

@@ -191,7 +191,7 @@ impl Session {
                 })
                 .collect();
             Some(
-                codegen::plan_write(BoundStatement::Insert { target: (), rows: vec![assignments] }, &write.columns)?
+                codegen::plan_write(BoundStatement::Insert { source: None, target: (), rows: vec![assignments] }, &write.columns)?
                     .operation,
             )
         } else {

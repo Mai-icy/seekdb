@@ -447,18 +447,33 @@ impl<'a, 's, 'p> Definition<'a, 's, 'p> {
         let relation = self.resolver.relation_label(action.target)?.ok_or(Error::InvalidCatalog)?;
         let fields = self.rule_fields.as_mut().ok_or(Error::InvalidCatalog)?;
         fields.retain(|(slot, _), _| *slot != TARGET.0);
+        let is_view = self.resolver.reader.require::<Class>(action.target)?.relkind == "v";
         for f in self.resolver.reader.attributes(action.target)?.into_iter().filter(|f| f.attisdropped == 0) {
-            fields.insert((TARGET.0, f._id.try_into()?), super::identifier::quote(f.attname));
+            let id = if is_view { f.attnum } else { f._id };
+            fields.insert((TARGET.0, id.try_into()?), super::identifier::quote(f.attname));
         }
+        let relation = if action.only { format!("ONLY {relation}") } else { relation };
         let (mut sql, filter) = match &action.statement {
             BoundStatement::Query(_) => return Err(Error::InvalidCatalog),
-            BoundStatement::Insert { rows, .. } => {
+            BoundStatement::Insert { source, rows, .. } => {
                 let first = rows.first().ok_or(Error::InvalidCatalog)?;
                 if first.is_empty() {
                     return Ok(format!("INSERT INTO {relation} DEFAULT VALUES"));
                 }
+                use query::codec::rule::Overriding;
+                let overriding = match action.overriding {
+                    Some(Overriding::User) => " OVERRIDING USER VALUE",
+                    Some(Overriding::System) => " OVERRIDING SYSTEM VALUE",
+                    None => "",
+                };
+                if let Some(query) = source {
+                    let names = first.iter().map(|a| fields.get(&(TARGET.0, a.column.0))
+                        .cloned().ok_or(Error::InvalidCatalog)).collect::<Result<Vec<_>>>()?;
+                    let select = self.select(query, None)?;
+                    return Ok(format!("INSERT INTO {relation} ({}){overriding} {select}", names.join(", ")));
+                }
                 let (names, values) = self.rule_assignments(first)?;
-                let prefix = format!("INSERT INTO {relation} ({})", names.join(", "));
+                let prefix = format!("INSERT INTO {relation} ({}){overriding}", names.join(", "));
                 if !update_event && rows.len() == 1 && !first.iter().any(|a| matches!(a.value, query::AssignmentValue::Default)) {
                     return Ok(format!("{prefix}  SELECT {}", values.join(",\n            ")));
                 }
@@ -512,7 +527,7 @@ impl<'a, 's, 'p> Definition<'a, 's, 'p> {
     }
 
     fn column(&mut self, c: &ColumnRef, levels: usize) -> Result<String> {
-        if let Some(fields) = &self.rule_fields {
+        if let Some(fields) = self.rule_fields.as_ref().filter(|_| levels == self.scopes.len()) {
             let ColumnRef::Column(var) = c else { return Err(Error::InvalidCatalog) };
             let id = var.catalog_id().ok_or(Error::InvalidCatalog)?;
             return fields.get(&(var.relation.0, id.0)).cloned().ok_or(Error::InvalidCatalog);

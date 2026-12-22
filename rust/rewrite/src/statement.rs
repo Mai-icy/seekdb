@@ -138,7 +138,7 @@ mod tests {
     const REWRITER: Rewriter<Failure> = Rewriter::new(|e| e);
 
     fn insert(id: u32, rules: Vec<DmlRule<u32>>) -> Statement<'static, u32, u32> {
-        BoundStatement::Insert { target: Target::new(Oid(id), id, rules), rows: vec![] }
+        BoundStatement::Insert { source: None, target: Target::new(Oid(id), id, rules), rows: vec![] }
     }
 
     fn command(product: &Statement<'_, u32, u32>) -> (u32, bool) {

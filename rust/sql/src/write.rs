@@ -170,18 +170,28 @@ pub(crate) fn analyze_write<T>(
     if let Some(access) = &table.access {
         check_write_columns(access, &bound)?;
     }
+    let checks = prepare_target(resolver, &table, &mut bound, node.identity_override())?;
+    Ok((statement(table, checks, bound, types.len()), types))
+}
+
+fn prepare_target<T>(
+    resolver: catalog::Resolver<'_, '_>,
+    table: &WriteTable<T>,
+    bound: &mut query::BoundStatement,
+    overriding: Option<parser::IdentityOverride>,
+) -> error::Result<Vec<ViewCheck>> {
     let mut checks = view::ViewChecks::default();
     let mut layers = table.views.iter().rev().peekable();
     while let Some(view) = layers.next() {
         let destination = layers.peek().map_or(&table.catalog, |v| &v.metadata);
-        view.project(resolver, destination, &mut bound, &mut checks)?;
+        view.project(resolver, destination, bound, &mut checks)?;
     }
     let checks = checks.compile(&table.columns, &table.virtuals, resolver)?;
     if table.columns.iter().any(|column| matches!(column.default, ColumnDefault::Identity { .. })) {
-        apply_identity_override(&table, &mut bound, node.identity_override())?;
+        apply_identity_override(table, bound, overriding)?;
     }
-    validate_assignments(&table.catalog, &bound)?;
-    Ok((statement(table, checks, bound, types.len()), types))
+    validate_assignments(&table.catalog, bound)?;
+    Ok(checks)
 }
 
 pub(crate) fn plan_write<T>(
@@ -335,7 +345,15 @@ impl<T> CompiledWrite<T> {
         &self, writer: &mut crate::rows::Writer<'_>, storage: &catalog::Relation, parameters: &[values::ScalarValue],
         eval: scalar::EvalContext<'_>, control: executor::ExecContext<'_>,
     ) -> error::Result<(u64, u64)> {
-        rule::execute(&self.inputs, parameters, writer, eval, control, &|writer, parameters| {
+        self.execute_with_access(None, writer, storage, parameters, eval, control)
+    }
+
+    pub(crate) fn execute_with_access(
+        &self, access: Option<&crate::rows::Access<'_>>, writer: &mut crate::rows::Writer<'_>,
+        storage: &catalog::Relation, parameters: &[values::ScalarValue],
+        eval: scalar::EvalContext<'_>, control: executor::ExecContext<'_>,
+    ) -> error::Result<(u64, u64)> {
+        rule::execute(&self.inputs, access, parameters, writer, eval, control, &|writer, parameters| {
             let mut rows = writer.statement(&self.checks, eval);
             executor::execute_write(&self.operation, parameters, &mut rows, storage, eval, control)
         })

@@ -466,8 +466,6 @@ fn event_images_are_qualified_read_only_and_local_to_each_rule() {
         "UPDATE dst SET n = OLD.n",
         "INSERT INTO dst VALUES (NEW.*), (OLD.*)",
         "INSERT INTO dst VALUES (NEW.*), (5)",
-        "INSERT INTO dst SELECT NEW.* WHERE false",
-        "INSERT INTO dst SELECT NEW.* FROM src",
     ] {
         let sql = format!("CREATE RULE r AS ON INSERT TO src DO ALSO {action}");
         assert!(query(&mut s, &sql).is_err(), "{sql}");
@@ -712,4 +710,59 @@ fn select_rule_replaces_only_an_existing_view_without_changing_its_shape() {
         assert!(query(&mut s, sql).is_err(), "{sql}");
     }
     ids(&mut s, "v", &[2]);
+}
+
+#[test]
+fn rule_query_sources_keep_scope_dependencies_and_row_counts() {
+    let dir = tempfile::tempdir().unwrap();
+    {
+        let mut s = session(dir.path(), false);
+        run(&mut s, "CREATE TABLE src(id INT PRIMARY KEY, n INT)");
+        run(&mut s, "CREATE TABLE lookup(id INT PRIMARY KEY, n INT)");
+        run(&mut s, "INSERT INTO lookup VALUES (1,10),(2,20)");
+        run(&mut s, "CREATE TABLE dst(id INT PRIMARY KEY, n INT)");
+        run(&mut s, "CREATE RULE r AS ON INSERT TO src DO ALSO INSERT INTO dst SELECT NEW.id, l.n + NEW.n FROM lookup l WHERE l.id = NEW.id");
+        run(&mut s, "ALTER TABLE lookup RENAME TO prices");
+        assert!(query(&mut s, "DROP TABLE prices").is_err());
+    }
+    let mut s = session(dir.path(), true);
+    affected(&mut s, "INSERT INTO src VALUES (1,2),(3,4)", "INSERT", 2);
+    ids(&mut s, "dst", &[1]);
+    assert_eq!(query(&mut s, "SELECT n FROM dst").unwrap(), vec![vec![ScalarValue::integer(12)]]);
+    run(&mut s, "SELECT pg_get_ruledef(oid, true) FROM pg_rewrite WHERE rulename = 'r'");
+    run(&mut s, "CREATE OR REPLACE RULE r AS ON INSERT TO src DO INSTEAD INSERT INTO dst SELECT NEW.* WHERE NEW.n > 0");
+    affected(&mut s, "INSERT INTO src VALUES (4,0),(5,8)", "INSERT", 1);
+    ids(&mut s, "dst", &[1,5]);
+}
+
+#[test]
+fn query_action_reads_a_view_and_routes_to_an_updatable_view() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut s = session(dir.path(), false);
+    run(&mut s, "CREATE TABLE events(id INT PRIMARY KEY)");
+    run(&mut s, "CREATE TABLE numbers(id INT PRIMARY KEY)");
+    run(&mut s, "INSERT INTO numbers VALUES (1),(2),(3)");
+    run(&mut s, "CREATE VIEW active AS SELECT id FROM numbers WHERE id > 1");
+    run(&mut s, "CREATE TABLE logs(id INT PRIMARY KEY, n INT DEFAULT 7)");
+    run(&mut s, "CREATE VIEW output_log AS SELECT id AS k FROM logs");
+    run(&mut s, "CREATE RULE r AS ON INSERT TO events DO ALSO INSERT INTO output_log SELECT id FROM active");
+    affected(&mut s, "INSERT INTO events VALUES (1),(2)", "INSERT", 2);
+    ids(&mut s, "logs", &[2,3]);
+    run(&mut s, "SELECT pg_get_ruledef(oid, true) FROM pg_rewrite WHERE rulename='r'");
+    run(&mut s, "CREATE OR REPLACE RULE r AS ON DELETE TO events DO ALSO DELETE FROM ONLY logs WHERE id = OLD.id");
+    affected(&mut s, "DELETE FROM events", "DELETE", 2);
+    ids(&mut s, "logs", &[3]);
+}
+
+#[test]
+fn query_action_uses_both_images_after_view_mapping() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut s = session(dir.path(), false);
+    run(&mut s, "CREATE TABLE src(id INT PRIMARY KEY, n INT)");
+    run(&mut s, "INSERT INTO src VALUES (1,5),(2,4)");
+    run(&mut s, "CREATE VIEW input_view AS SELECT n, id FROM src");
+    run(&mut s, "CREATE TABLE changes(id INT PRIMARY KEY)");
+    run(&mut s, "CREATE RULE r AS ON UPDATE TO input_view DO ALSO INSERT INTO changes SELECT OLD.n + NEW.n WHERE NEW.id = 1");
+    affected(&mut s, "UPDATE input_view SET n = n + 2", "UPDATE", 2);
+    ids(&mut s, "changes", &[12]);
 }

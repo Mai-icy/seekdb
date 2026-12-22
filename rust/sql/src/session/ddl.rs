@@ -652,9 +652,7 @@ impl Session {
                     }
                     parser::RuleCommand::Create { replace, definition } => {
                         let relation = resolver.relation(owner)?.ok_or(catalog::Error::TableNotFound)?;
-                        let owner = relation.name();
-                        let bound = self.bind_rule(relation, resolver, definition, source)?;
-                        ddl.create_rule(owner, name, bound, replace)?;
+                        self.create_rule(&ddl, relation, resolver, definition, source, name, replace)?;
                         "CREATE RULE"
                     }
                     parser::RuleCommand::Rename(new) => {

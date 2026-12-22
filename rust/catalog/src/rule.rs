@@ -18,12 +18,12 @@ use super::*;
 use query::codec::{rule::Definition, References};
 use sql_types::postgres::RuleEvent;
 
-pub struct RuleDefinition<T> {
+pub struct RuleDefinition<'sql, T> {
     pub event: RuleEvent,
     pub instead: bool,
     pub owner: Oid,
     pub targets: Vec<T>,
-    pub body: Definition,
+    pub body: Definition<'sql>,
 }
 
 pub struct WriteRule {
@@ -34,8 +34,9 @@ pub struct WriteRule {
 
 pub struct RuleAction {
     pub owner: Oid,
-    pub view: Option<Oid>,
     pub target: Oid,
+    pub only: bool,
+    pub overriding: Option<query::codec::rule::Overriding>,
     pub schema: String,
     pub name: String,
     pub statement: query::BoundStatement<'static>,
@@ -53,7 +54,7 @@ pub(crate) fn dependencies(rule: &Rewrite, refs: &References) -> Result<Vec<Depe
 }
 
 impl Reader<'_> {
-    pub(crate) fn rule_definition(self, rule: &Rewrite) -> Result<(Definition, References)> {
+    pub(crate) fn rule_definition(self, rule: &Rewrite) -> Result<(Definition<'static>, References)> {
         if !matches!(rule.ev_enabled.as_str(), "O" | "D" | "A" | "R") {
             return Err(Error::InvalidCatalog);
         }
@@ -73,15 +74,16 @@ impl Reader<'_> {
             .actions
             .into_iter()
             .map(|action| {
-                let (oid, statement) = action.into_write().map_err(|_| Error::InvalidCatalog)?;
-                let target = self.require::<Class>(oid)?;
-                if !matches!(target.relkind.as_str(), "r" | "p") {
+                let (options, statement) = action.into_write().map_err(|_| Error::InvalidCatalog)?;
+                let target = self.require::<Class>(options.oid)?;
+                if !matches!(target.relkind.as_str(), "r" | "p" | "v") {
                     return Err(Error::InvalidCatalog);
                 }
                 Ok(RuleAction {
                     owner: owner.relowner,
-                    view: (owner.relkind == "v").then_some(owner.oid),
                     target: target.oid,
+                    only: options.only,
+                    overriding: options.overriding,
                     schema: self.require::<Namespace>(target.relnamespace)?.nspname,
                     name: target.relname,
                     statement,
