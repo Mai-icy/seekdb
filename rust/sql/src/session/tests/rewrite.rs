@@ -986,3 +986,21 @@ fn multiassignment_rule_returns_event_images_and_destination_columns() {
     assert_eq!(query(&mut s, "UPDATE src SET n=8 RETURNING n").unwrap(), vec![vec![ScalarValue::integer(18)]]);
     assert!(query(&mut s, "UPDATE src SET (id,n)=(1)").is_err());
 }
+
+#[test]
+fn pg_rules_lists_disabled_rules_with_current_names_and_excludes_view_selects() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut s = session(dir.path(), false);
+    run(&mut s, "CREATE TABLE src(id int PRIMARY KEY)");
+    run(&mut s, "CREATE VIEW v AS SELECT id FROM src");
+    run(&mut s, "CREATE RULE quiet AS ON INSERT TO src DO INSTEAD NOTHING");
+    run(&mut s, "ALTER TABLE src DISABLE RULE quiet");
+    run(&mut s, "ALTER RULE quiet ON src RENAME TO muted");
+    run(&mut s, "ALTER TABLE src RENAME TO events");
+    let rows = query(&mut s, "SELECT definition FROM pg_catalog.pg_rules WHERE schemaname='public' AND tablename='events' AND rulename='muted'").unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows, query(&mut s, "SELECT pg_get_ruledef(oid) FROM pg_rewrite WHERE rulename='muted'").unwrap());
+    assert!(query(&mut s, "SELECT rulename FROM pg_rules WHERE tablename='v'").unwrap().is_empty());
+    run(&mut s, "DROP RULE muted ON events");
+    assert!(query(&mut s, "SELECT rulename FROM pg_rules WHERE tablename='events'").unwrap().is_empty());
+}

@@ -99,6 +99,12 @@ system_views! {
         ("hastriggers", Oid::BOOL, false),
         ("rowsecurity", Oid::BOOL, false),
     ];
+    Rules 12023 "pg_rules" 12025 11 [
+        ("schemaname", Oid::NAME, false),
+        ("tablename", Oid::NAME, false),
+        ("rulename", Oid::NAME, false),
+        ("definition", Oid::TEXT, true),
+    ];
     Views 12028 "pg_views" 12030 11 [
         ("schemaname", Oid::NAME, false),
         ("viewname", Oid::NAME, false),

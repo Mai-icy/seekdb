@@ -249,6 +249,20 @@ impl Resolver<'_, '_> {
         }
         // No column histograms are published to the catalog yet.
         if view == Stats { return Ok(rows); }
+        if view == Rules {
+            use crate::records::{Namespace, Rewrite};
+            for rule in reader.all::<Rewrite>()? {
+                // The view's own SELECT rule belongs in pg_views.
+                if rule.rulename == "_RETURN" { continue }
+                let table = reader.require::<Class>(rule.ev_class)?;
+                let schema = reader.require::<Namespace>(table.relnamespace)?;
+                rows.push(vec![
+                    text(schema.nspname), text(table.relname), text(rule.rulename),
+                    self.rule_sql(rule.oid, false)?.map_or(ScalarValue::NULL, text),
+                ]);
+            }
+            return Ok(rows);
+        }
         if view == UserMappings {
             for mapping in reader.all::<UserMapping>()? {
                 let server = reader.require::<ForeignServer>(mapping.umserver)?;
