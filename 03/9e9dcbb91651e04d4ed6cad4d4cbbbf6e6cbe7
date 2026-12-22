@@ -1,0 +1,24 @@
+tests/pgtest/cases/index/r/char_padding.result
+  s_db06429e115975::t_29d1d246acbe15 13-14
+tests/pgtest/cases/index/t/char_padding.test
+  s_db06429e115975::t_29d1d246acbe15 32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "039e9dcbb91651e04d4ed6cad4d4cbbbf6e6cbe7",
+  "prompts": {},
+  "sessions": {
+    "s_db06429e115975": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29bbf-c0df-7462-b2c4-bad93dd51b3d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_29d1d246acbe15": 8
+  }
+}
