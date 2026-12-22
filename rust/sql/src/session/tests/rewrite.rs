@@ -648,3 +648,21 @@ fn prepared_insert_in_another_session_tracks_replacement_and_drop() {
     ids(&mut owner, "dst", &[11, 102]);
     ids(&mut owner, "src", &[3]);
 }
+
+#[test]
+fn insert_from_view_rewrites_the_source_and_fires_the_stored_rule() {
+    let dir = tempfile::tempdir().unwrap();
+    {
+        let mut s = session(dir.path(), false);
+        run(&mut s, "CREATE TABLE src(id INT PRIMARY KEY)");
+        run(&mut s, "INSERT INTO src VALUES (1), (2), (3)");
+        run(&mut s, "CREATE VIEW active AS SELECT id FROM src WHERE id > 1");
+        run(&mut s, "CREATE TABLE dest(id INT PRIMARY KEY)");
+        run(&mut s, "CREATE TABLE history(id INT PRIMARY KEY)");
+        run(&mut s, "CREATE RULE log_insert AS ON INSERT TO dest WHERE NEW.id > 2 DO ALSO INSERT INTO history VALUES (NEW.id)");
+    }
+    let mut s = session(dir.path(), true);
+    affected(&mut s, "INSERT INTO dest SELECT id FROM active", "INSERT", 2);
+    ids(&mut s, "dest", &[2, 3]);
+    ids(&mut s, "history", &[3]);
+}
