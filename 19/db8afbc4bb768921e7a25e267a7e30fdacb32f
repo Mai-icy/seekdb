@@ -1,0 +1,16 @@
+rust/optimizer/src/physical_planner/join/reorder.rs
+  h_7188249216513d 60,65-69,71,73-141,144-167,169-180,182-204,206-218,220-227,236,238,244,246-247,249-253,256-257,260-261,264-265,267-268,273-275,278,281
+rust/sql/src/session/tests/optimizer.rs
+  h_7188249216513d 661-667
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "19db8afbc4bb768921e7a25e267a7e30fdacb32f",
+  "prompts": {},
+  "humans": {
+    "h_7188249216513d": {
+      "author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}
