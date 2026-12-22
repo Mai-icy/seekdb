@@ -1,31 +1,56 @@
 rust/optimizer/src/lib.rs
   s_d42133dcdf709c::t_a5efc1f0ca2dc3 27
+  s_d42133dcdf709c::t_39af91acb33279 15,17-18,20-21,24
 rust/optimizer/src/planner/best.rs
   s_d42133dcdf709c::t_503730a562fb94 24-67
+  s_d42133dcdf709c::t_1837f8281ceadf 1-16,18-67
 rust/optimizer/src/planner/block.rs
   s_d42133dcdf709c::t_386a819c825a04 1-122
+  s_d42133dcdf709c::t_0f98077dda61c7 1-16,19-64,66-72
 rust/optimizer/src/planner/join/equality.rs
   s_d42133dcdf709c::t_f3cdf0b86467aa 1-84
 rust/optimizer/src/planner/join/keys.rs
   s_d42133dcdf709c::t_0889d442df23d3 1-87
+  s_d42133dcdf709c::t_5dbbc268273edc 1-17,19-87
 rust/optimizer/src/planner/join/method.rs
   s_d42133dcdf709c::t_0d9849bc98aeb1 16-21,30-85
+  s_d42133dcdf709c::t_be4699d2d6eb32 1-15,17-30,32-85
 rust/optimizer/src/planner/join/mod.rs
   s_d42133dcdf709c::t_c781ac434e4d86 17-18,20,24-205
+  s_d42133dcdf709c::t_0328103d7ed855 1-15,30-36,38-39,52-56,80-84,86-112,114-116,118-119,121,126-141,143-144,146-167
 rust/optimizer/src/planner/join/reorder.rs
   s_d42133dcdf709c::t_9e7432e6b6b123 1-248
+  s_d42133dcdf709c::t_c771e06f038631 1-17,20-23,25-29,32-43,45-57,59-61,63-73,75-118,120-144,146-181,183-201,203-248
 rust/optimizer/src/planner/mod.rs
   s_d42133dcdf709c::t_f4491a1c237905 18,22-62
+  s_d42133dcdf709c::t_da61a3997942c3 1-16,18,22,24-34,36-38,39-62
 rust/optimizer/src/planner/scan/fulltext.rs
   s_d42133dcdf709c::t_ab63953635a84f 1-65
+  s_d42133dcdf709c::t_3b2db80e0688af 1-14,16-65
 rust/optimizer/src/planner/scan/mod.rs
   s_d42133dcdf709c::t_8ac0efa81511c7 18,20,22,25-28,30-33,48-249
+  s_d42133dcdf709c::t_ca1bb7c0edaa80 1-14,16,32,57,59-60,62-67,69-88,90-98,100-106,107-173,175-201,203-208,213-214,215-216,218-232,234,237-245,249
 rust/optimizer/src/planner/scan/properties.rs
   s_d42133dcdf709c::t_4d367ec8b5d330 1-226
+  s_d42133dcdf709c::t_19e47084773e23 1-17,19-20,22-31,98-99,101-171,173-175,180-226
 rust/optimizer/src/planner/source.rs
   s_d42133dcdf709c::t_9ae4955044a544 1-131
+  s_d42133dcdf709c::t_59799eadbb49af 1-15,18-31,37-49,52-66,68-131
 rust/optimizer/src/planner/subquery.rs
   s_d42133dcdf709c::t_c59eb5afe38ff3 1-173
+  s_d42133dcdf709c::t_d753f2765090a3 1-27,31-173
+rust/optimizer/src/catalog.rs
+  s_d42133dcdf709c::t_13de2c50119b42 1-17,18-19,28-40,43-58,60-65
+rust/optimizer/src/config.rs
+  s_d42133dcdf709c::t_8cfa34d50f49a0 1-18,23-25,27-31,33-42,44-52,54-57
+rust/optimizer/src/planner/cost.rs
+  s_d42133dcdf709c::t_a13c335abe434a 1-41,45-49,51,53-105
+rust/optimizer/src/planner/join/search.rs
+  s_d42133dcdf709c::t_0fa4ad066f442d 1-16,21-31,33-65,71-73,75-78,80-271
+rust/optimizer/src/planner/scan/index.rs
+  s_d42133dcdf709c::t_4773d78ef54369 1-15,17,18,22-38,40-41,43,46-90
+rust/optimizer/src/plan.rs
+  s_d42133dcdf709c::t_c29e04d6648fe2 1-18,20-156
 ---
 {
   "schema_version": "authorship/3.0.0",
