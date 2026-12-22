@@ -1,0 +1,40 @@
+rust/sql/src/session/write.rs
+  h_7188249216513d 30,32
+rust/catalog/src/edit/rule.rs
+  h_7188249216513d 17,37,67
+tests/pgtest/cases/index/t/char_padding.test
+  s_db06429e115975::t_979eb5d3b33c39 1-26
+  s_db06429e115975::t_ac67f0ad16e756 27-33
+tests/pgtest/cases/index/r/char_padding.result
+  s_db06429e115975::t_979eb5d3b33c39 1-12
+  s_db06429e115975::t_15be5b307c97f2 13-14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "6256c5852300f682528887e78267b45b90a0e5d5",
+  "prompts": {},
+  "humans": {
+    "h_7188249216513d": {
+      "author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "sessions": {
+    "s_aedb2627f08f0b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29686-658a-7533-aa2b-a0b2d91646fa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    },
+    "s_db06429e115975": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29bbf-c0df-7462-b2c4-bad93dd51b3d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}
