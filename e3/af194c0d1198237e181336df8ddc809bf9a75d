@@ -1,0 +1,18 @@
+rust/sql/src/session/tests.rs
+  h_7188249216513d 28-29,448-449
+rust/sql/src/session/tests/optimizer.rs
+  h_7188249216513d 1-1071
+rust/sql/src/session/tests/optimizer_bench.rs
+  h_7188249216513d 1-145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "e3af194c0d1198237e181336df8ddc809bf9a75d",
+  "prompts": {},
+  "humans": {
+    "h_7188249216513d": {
+      "author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}
