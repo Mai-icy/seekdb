@@ -1,0 +1,29 @@
+rust/rewrite/src/write.rs
+  s_aedb2627f08f0b::t_48e6b00454fbd9 162-174
+  s_aedb2627f08f0b::t_3f748d7724eee2 161
+tests/pgtest/cases/ddl/r/rewrite_pipeline.result
+  s_aedb2627f08f0b::t_78a55739f59011 1-19
+tests/pgtest/cases/ddl/t/rewrite_pipeline.test
+  s_aedb2627f08f0b::t_78a55739f59011 1-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "744909dca49c617b2844ff45c97a7c2a631db1f9",
+  "prompts": {},
+  "sessions": {
+    "s_aedb2627f08f0b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29686-658a-7533-aa2b-a0b2d91646fa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_48e6b00454fbd9": 91,
+    "t_78a55739f59011": 91,
+    "t_cae5b2ac197ac4": 91
+  }
+}
