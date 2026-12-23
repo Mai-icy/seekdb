@@ -1,0 +1,27 @@
+docs/developer-guide/en/rust-dml-rules.md
+  s_aedb2627f08f0b::t_31dd24efbafec9 86-90
+  s_aedb2627f08f0b::t_cae5b2ac197ac4 63-85,91-115,125-126,135-136
+  s_aedb2627f08f0b::t_d680438e8be171 137
+docs/developer-guide/en/rust-sql-module-layout.md
+  s_aedb2627f08f0b::t_cae5b2ac197ac4 3-7,11-32,39-56,84,100
+  s_aedb2627f08f0b::t_31dd24efbafec9 33-38,101
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "e4bc058b5440eba0f6aee0ef58992ae7851fcfed",
+  "prompts": {},
+  "sessions": {
+    "s_aedb2627f08f0b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29686-658a-7533-aa2b-a0b2d91646fa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_31dd24efbafec9": 91
+  }
+}
