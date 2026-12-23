@@ -1,0 +1,57 @@
+rust/optimizer/src/access.rs
+  s_d42133dcdf709c::t_b07beb6646a07f 17,86-98
+rust/optimizer/src/catalog.rs
+  s_d42133dcdf709c::t_626f80c4a09d22 17,20-34
+rust/optimizer/src/config.rs
+  s_d42133dcdf709c::t_94f51870b2a82a 19
+rust/optimizer/src/lib.rs
+  s_d42133dcdf709c::t_a6d9d12fe8841b 15-16,18,21-23,28-32,36-49
+rust/optimizer/src/logical_optimizer/mod.rs
+  s_d42133dcdf709c::t_3ee30a1aa66bf2 18,27-40,42-43
+rust/optimizer/src/logical_optimizer/pushdown.rs
+  s_d42133dcdf709c::t_556fe3f276de34 17-18
+rust/optimizer/src/physical_planner/block.rs
+  s_d42133dcdf709c::t_8777cee8fc59ac 17
+rust/optimizer/src/physical_planner/cost.rs
+  s_d42133dcdf709c::t_3392941ac004b9 71-79,81-82
+rust/optimizer/src/physical_planner/join/method.rs
+  s_d42133dcdf709c::t_2a68fc13a6fe37 16-17,25-26
+rust/optimizer/src/physical_planner/join/mod.rs
+  s_d42133dcdf709c::t_f1c5c257da072a 19,23-24,27,29,75
+rust/optimizer/src/physical_planner/join/search.rs
+  s_d42133dcdf709c::t_194c4b9aba6206 18-19
+rust/optimizer/src/physical_planner/mod.rs
+  s_d42133dcdf709c::t_551be26eb4f4a0 28-29
+rust/optimizer/src/physical_planner/scan/fulltext.rs
+  s_d42133dcdf709c::t_21027470489932 22
+rust/optimizer/src/physical_planner/scan/mod.rs
+  s_d42133dcdf709c::t_11e6ca617f8b64 24,28
+rust/optimizer/src/physical_planner/scan/properties.rs
+  s_d42133dcdf709c::t_3743188130f7b7 16
+rust/optimizer/src/plan.rs
+  s_d42133dcdf709c::t_8d902fd8ea86e3 18-21,43-56
+rust/sql/src/rows.rs
+  s_d42133dcdf709c::t_749eb4e562236e 610
+rust/sql/src/rows/exclusion.rs
+  s_d42133dcdf709c::t_50b692e086e5ec 59-60,66
+rust/sql/src/rows/tuple.rs
+  s_d42133dcdf709c::t_c14ff28117756a 45,58
+rust/sql/src/select.rs
+  s_d42133dcdf709c::t_a6e311814d376b 22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "2d80815c4c307922279aef469218003544bb452c",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}
