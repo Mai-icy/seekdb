@@ -1,0 +1,58 @@
+rust/optimizer/src/planner/cost.rs
+  s_d42133dcdf709c::t_892c0593b6515b 1-105
+rust/optimizer/src/config.rs
+  s_d42133dcdf709c::t_065806025a48d7 1-57
+  s_d42133dcdf709c::t_25b8ef428cad14 32
+rust/optimizer/src/planner/scan/mod.rs
+  s_d42133dcdf709c::t_74b47239014d72 18-37
+rust/optimizer/src/planner/best.rs
+  s_d42133dcdf709c::t_19030d5f2c3749 1-23
+rust/optimizer/src/plan.rs
+  s_d42133dcdf709c::t_dfd0d0f74eec2f 1-156
+rust/optimizer/src/planner/join/mod.rs
+  s_d42133dcdf709c::t_477d0cc88a3e1e 1-20
+rust/optimizer/Cargo.toml
+  s_d42133dcdf709c::t_dcd96ca3851eaa 12-15
+rust/optimizer/src/planner/scan/index.rs
+  s_d42133dcdf709c::t_0179581ac896f2 1-90
+  s_d42133dcdf709c::t_5c2c9edc478e6d 19-21
+Cargo.lock
+  s_d42133dcdf709c::t_20de80c76c100b 912-913
+rust/optimizer/src/catalog.rs
+  s_d42133dcdf709c::t_80f19dd1bab503 1-65
+rust/optimizer/src/planner/join/method.rs
+  s_d42133dcdf709c::t_ca64c1eb9766bc 1-24
+rust/optimizer/src/planner/mod.rs
+  s_d42133dcdf709c::t_7803f4d59c3ef2 17-19
+rust/optimizer/src/planner/join/search.rs
+  s_d42133dcdf709c::t_8fe6f61c655beb 1-271
+  s_448d4abcaebd32::t_99a616960fbf98 66-70,74,79
+rust/optimizer/src/planner/scan/access.rs
+  s_d42133dcdf709c::t_2948ae262c6362 32-85,207-277
+rust/optimizer/src/lib.rs
+  s_d42133dcdf709c::t_29f02924f5dacf 17-18,20,24-25,27-33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "6486ee62a4d648bc3d4d4bd4d3e5067497d0f055",
+  "prompts": {},
+  "sessions": {
+    "s_448d4abcaebd32": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282cb-8501-7d83-b82e-64eaceba16c4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    },
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}
