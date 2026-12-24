@@ -1,0 +1,53 @@
+Cargo.lock
+  s_aedb2627f08f0b::t_bb98669bee7f20 472,1086-1097
+Cargo.toml
+  s_aedb2627f08f0b::t_51e6d61b74aa84 32,86
+rust/executor/Cargo.toml
+  s_aedb2627f08f0b::t_0169c55705c07d 8
+rust/executor/src/execute.rs
+  s_aedb2627f08f0b::t_3c9260224e68c5 17
+rust/executor/src/execute/apply.rs
+  s_aedb2627f08f0b::t_91c4956c7c8efe 16
+rust/executor/src/execute/state.rs
+  s_aedb2627f08f0b::t_94c87cc120f3c6 17
+rust/executor/src/groups/window.rs
+  s_d42133dcdf709c::t_b5d41baab0a068 85-97
+rust/executor/src/lib.rs
+  s_aedb2627f08f0b::t_3e5a24c597939e 15
+rust/executor/src/projection.rs
+  s_d42133dcdf709c::t_a67ec117d8ea34 64-65,67-85,88-89,104,120
+rust/executor/src/projection/tests.rs
+  s_aedb2627f08f0b::t_20a6d9337df0e4 15
+rust/optimizer/plan/Cargo.toml
+  s_aedb2627f08f0b::t_7e07bddfdd5a60 1-13
+rust/optimizer/plan/src/aggregate.rs
+  s_aedb2627f08f0b::t_af65e0765d2d47 81,85,99
+rust/optimizer/plan/src/lib.rs
+  s_aedb2627f08f0b::t_ecbcac6926cb92 15-18,178-180,184,488,541,1032,1080-1136
+tools/arch/check_arch.rs
+  s_aedb2627f08f0b::t_fb705e5800fa5e 44,46,48,83,89,95,104
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "1deec0a856793a214c04103084ad1f00fa4acfb5",
+  "prompts": {},
+  "sessions": {
+    "s_aedb2627f08f0b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29686-658a-7533-aa2b-a0b2d91646fa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    },
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}
