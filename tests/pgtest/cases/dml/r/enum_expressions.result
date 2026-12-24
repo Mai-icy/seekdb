@@ -12,6 +12,11 @@ id
 1
 3
 4
+id	before_key	same_key
+1	t	f
+2	t	t
+3	f	f
+4	NULL	f
 id
 3
 id	lo	hi

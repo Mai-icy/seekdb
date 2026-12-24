@@ -19,6 +19,11 @@ EXECUTE diff('medium');
 EXECUTE diff('bad');
 DEALLOCATE diff;
 
+-- A row returned by a scalar subquery must preserve the enum field.
+SELECT id,(p,id) < (SELECT 'medium'::priority,3) AS before_key,
+       (p,id) = (SELECT 'medium'::priority,2) AS same_key
+FROM jobs ORDER BY id;
+
 -- An earlier IS NULL occurrence remains untyped.
 --error 42P08
 PREPARE ambiguous AS SELECT id FROM jobs WHERE $1 IS NULL OR p=$1;
