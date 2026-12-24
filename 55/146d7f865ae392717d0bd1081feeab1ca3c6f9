@@ -22,6 +22,7 @@ rust/sql-types/src/postgres.rs
 rust/rewrite/src/lib.rs
   s_aedb2627f08f0b::t_c8b5eb7a9ed9f2 69-70,72-76,78-100,102-105,107-111
   s_aedb2627f08f0b::t_59c51a27fda8f9 20,43,65,68,77
+  s_aedb2627f08f0b::t_21e769708763fe 71
 rust/query/src/write.rs
   s_aedb2627f08f0b::t_c8b5eb7a9ed9f2 19,58,65,79-82,84-91,93,95-107
   s_aedb2627f08f0b::t_2df0d9c400f2de 16,83,92,94,108
@@ -51,6 +52,7 @@ rust/sql-types/src/postgres/assignment.rs
     "t_12d89337d20272": 95,
     "t_14a31907813990": 95,
     "t_15bb5a437c2a45": 95,
+    "t_21e769708763fe": 100,
     "t_9baa3df8c6fef6": 95,
     "t_c8b5eb7a9ed9f2": 95,
     "t_dd9536b19369d4": 95,
