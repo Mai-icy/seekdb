@@ -36,6 +36,8 @@ SELECT id,LEAST(p,'medium') AS lo,GREATEST('medium',p) AS hi FROM jobs ORDER BY 
 SELECT LEAST(NULL::priority,NULL) AS empty;
 --error 22P02
 SELECT GREATEST(p,'bad') FROM jobs WHERE false;
+--error 42846
+SELECT LEAST(p,'low'::other_priority) FROM jobs;
 CREATE VIEW chosen AS SELECT id,LEAST(p,'medium') AS chosen_p FROM jobs
 WHERE (p,id) IS DISTINCT FROM ('medium',2);
 SELECT * FROM chosen ORDER BY id;

@@ -99,8 +99,13 @@ fn apply_conversion(
             Ok(value)
         }
         ArgumentConversion::Exact => Ok(value),
-        ArgumentConversion::Unknown(target) if !target.is_builtin() && catalog.is_enum(target)? => {
-            coerce(catalog, value, catalog.enum_type(target)?, Coercion::Implicit)
+        ArgumentConversion::Unknown(target) if !target.is_builtin() => {
+            let ty = if catalog.is_enum(target)? {
+                catalog.enum_type(target)?
+            } else {
+                catalog.enum_array_type(target)?.ok_or_else(sql_error::unsupported)?
+            };
+            coerce(catalog, value, ty, Coercion::Implicit)
         }
         ArgumentConversion::Derived(target) if !target.is_builtin() => {
             coerce(catalog, value, catalog.declaration(target)?, Coercion::Implicit)
@@ -330,6 +335,11 @@ pub(super) fn common_at(
     let target = match common_target(catalog, values.iter().map(|v| &**v))? {
         Ok(target) => target,
         Err((a, b, index)) => {
+            if !a.is_builtin() && !b.is_builtin() && catalog.is_enum(a)? && catalog.is_enum(b)? {
+                let message = format!("{construct} could not convert type {} to {}",
+                    catalog.type_label(a)?, catalog.type_label(b)?);
+                return Err(crate::diagnostic::locate(Diagnostic::error(SqlState::CANNOT_COERCE, message).into(), position(index)));
+            }
             let message = format!("{construct} types {} and {} cannot be matched",
                 catalog.type_label(a)?, catalog.type_label(b)?);
             let diagnostic = Diagnostic::error(SqlState::DATATYPE_MISMATCH, message);
@@ -664,6 +674,10 @@ pub(crate) fn coerce(
                 form: LiteralForm::EnumMember(member),
                 return_type: target,
             })));
+        }
+        if let Some(source) = value.try_return_type().filter(|ty| ty.is_named_enum()) {
+            return Err(Diagnostic::error(SqlState::CANNOT_COERCE,
+                format!("cannot cast type {} to {}", catalog.type_label(source.oid())?, catalog.type_label(target.oid())?)).into());
         }
         return call(Function::EnumCast(target.oid()), vec![value], target);
     }

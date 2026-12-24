@@ -66,6 +66,9 @@ pub trait FunctionCatalog {
     fn range_subtype(&self, oid: Oid) -> Result<Option<Oid>, Self::Error> {
         Ok(oid.as_builtin().and_then(|ty| ty.sql_type().range_subtype()))
     }
+    fn is_enum_array(&self, _array: Oid) -> Result<bool, Self::Error> {
+        Ok(false)
+    }
     fn named_array_element(&self, _array: Oid) -> Result<Option<Oid>, Self::Error> {
         Ok(None)
     }

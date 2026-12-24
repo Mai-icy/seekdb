@@ -234,6 +234,10 @@ impl FunctionCatalog for Binder<'_> {
         Ok(self.resolver.range_subtype(oid)?)
     }
 
+    fn is_enum_array(&self, array: Oid) -> error::Result<bool> {
+        Ok(crate::catalog::Builtins::enum_array_type(self, array)?.is_some())
+    }
+
     fn named_array_element(&self, array: Oid) -> error::Result<Option<Oid>> {
         Ok(crate::catalog::Builtins::named_array_type(self, array)?.and_then(|ty| ty.record_element()))
     }

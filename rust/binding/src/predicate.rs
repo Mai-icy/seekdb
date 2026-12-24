@@ -597,7 +597,8 @@ impl<'sql> PredicateInput<'sql> {
                             if return_type.record_fields().is_some())
                     });
                     if rows || [&left, &right].into_iter().any(|expr| {
-                        expr.try_return_type().is_some_and(|ty| ty.base_type().is_named_enum())
+                        expr.try_return_type().is_some_and(|ty|
+                            ty.base_type().is_named_enum() || ty.base_type().enum_element().is_some())
                     }) {
                         crate::overload::comparison(catalog, Comparison::Eq, &mut left, &mut right)
                             .map_err(|err| crate::diagnostic::locate(err, *offset))?;

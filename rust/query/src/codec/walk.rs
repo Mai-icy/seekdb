@@ -539,12 +539,12 @@ impl<C: Catalog> Context<'_, C> {
             return Err(Error::InvalidDefinition);
         }
         let &[lhs, rhs] = routine.args else { return Err(Error::InvalidDefinition) };
-        if lhs == TypeOid::ANYENUM && rhs == TypeOid::ANYENUM {
-            let ty = left.sql_type().filter(SqlType::is_named_enum)
-                .ok_or(Error::InvalidDefinition)?;
-            return if comparison.cast.is_none() && !right.is_empty()
-                && right.iter().all(|value| value.sql_type().is_some_and(|input|
-                    input.is_named_enum() && input.oid() == ty.oid()))
+        if lhs == rhs && (lhs == TypeOid::ANYENUM
+            || (lhs == TypeOid::ANYARRAY && left.try_return_type().is_some_and(|ty| ty.enum_element().is_some())))
+        {
+            let ty = left.sql_type().ok_or(Error::InvalidDefinition)?;
+            return if (lhs != TypeOid::ANYENUM || ty.is_named_enum()) && comparison.cast.is_none()
+                && !right.is_empty() && right.iter().all(|value| value.sql_type().as_ref() == Some(&ty))
             {
                 Ok(())
             } else {
@@ -596,7 +596,8 @@ impl<C: Catalog> Context<'_, C> {
                             && left.try_return_type().is_some_and(|ty| ty.base_type().oid() == TypeOid::BOOL)) => {}
                     ComparisonOperator::Native(Comparison::NullSafeEq)
                         if left.try_return_type().zip(right.try_return_type()).is_some_and(|(a, b)|
-                            a.base_type().is_named_enum() && a.base_type() == b.base_type()) => {}
+                            (a.base_type().is_named_enum() || a.base_type().enum_element().is_some())
+                                && a.base_type() == b.base_type()) => {}
                     ComparisonOperator::Native(Comparison::NullSafeEq) => {
                         let (Expr::Call { function: Function::Record, operands: a, return_type: at, .. },
                              Expr::Call { function: Function::Record, operands: b, return_type: bt, .. }) =

@@ -281,14 +281,22 @@ fn select<C: FunctionCatalog + ?Sized, S: Signature>(
                 }
                 _ if matches!(target, Oid::ANYARRAY | Oid::ANYCOMPATIBLEARRAY) => {
                     if let Some(ty) = source {
-                        let supports_named = target == Oid::ANYCOMPATIBLEARRAY
-                            || routine.builtin().is_some_and(|p| {
-                                p.oid == sql_types::postgres::builtins::procedure::UNNEST
-                            });
-                        if (ty.array_element().is_none()
-                            && (!supports_named || catalog.named_array_element(ty)?.is_none()))
-                            || (target == Oid::ANYARRAY
-                                && array.replace(ty).is_some_and(|previous| previous != ty))
+                        if ty.array_element().is_none() {
+                            let builtin = routine.builtin();
+                            let valid = if target == Oid::ANYCOMPATIBLEARRAY
+                                || builtin.is_some_and(|p| p.oid == sql_types::postgres::builtins::procedure::UNNEST)
+                            {
+                                catalog.named_array_element(ty)?.is_some()
+                            } else {
+                                !ty.is_builtin() && builtin.is_some_and(|p| p.comparison.is_some())
+                                    && catalog.is_enum_array(ty)?
+                            };
+                            if !valid {
+                                continue 'candidate;
+                            }
+                        }
+                        if target == Oid::ANYARRAY
+                            && array.replace(ty).is_some_and(|previous| previous != ty)
                         {
                             continue 'candidate;
                         }

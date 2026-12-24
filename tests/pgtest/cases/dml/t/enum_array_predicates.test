@@ -31,6 +31,19 @@ DEALLOCATE match_one;
 CREATE VIEW chosen AS SELECT id FROM jobs WHERE p = ANY(ARRAY['low'::priority,'high']);
 SELECT * FROM chosen ORDER BY id;
 DROP VIEW chosen;
+-- An array comparison must resolve unknown input and compare by enum rank.
+SELECT id,ARRAY[p] < ARRAY['medium'::priority] AS earlier,
+       ARRAY[p] IS DISTINCT FROM '{low}' AS different
+FROM jobs ORDER BY id;
+--error 22P02
+SELECT ARRAY[p] = '{bad}' FROM jobs;
+--error 42883
+SELECT ARRAY[p] = ARRAY['low'::other_priority] FROM jobs;
+--error 42846
+SELECT ARRAY['low'::other_priority]::priority[];
+CREATE VIEW earliest AS SELECT id FROM jobs WHERE ARRAY[p] = '{low}';
+SELECT id FROM earliest;
+DROP VIEW earliest;
 DROP TABLE jobs;
 DROP TYPE other_priority;
 DROP TYPE priority;

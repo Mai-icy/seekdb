@@ -126,6 +126,14 @@ impl ScalarEntry {
             if expected == Oid::RECORD && argument.base_type().is_composite() {
                 continue;
             }
+            if expected == Oid::ANYARRAY && signature.comparison.is_some()
+                && argument.enum_element().is_some()
+            {
+                if arguments.iter().any(|other| other != argument) {
+                    return Err(PrepareError::ArgumentType(index));
+                }
+                continue;
+            }
             if expected == Oid::ANYENUM {
                 if !argument.base_type().is_named_enum()
                     || enum_type.map(SqlType::oid) != Some(argument.base_type().oid())
