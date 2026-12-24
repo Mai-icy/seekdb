@@ -1014,7 +1014,7 @@ impl<C: Catalog> Context<'_, C> {
                 }
             }
             Function::ArrayConstructor => {
-                let element = if let Some(element) = result.record_element() {
+                let element = if let Some(element) = result.record_element().or_else(|| result.enum_element().map(SqlType::oid)) {
                     if self.catalog.record_array_oid(element).map_err(Error::Catalog)? != Some(result.oid()) {
                         return Err(Error::InvalidDefinition);
                     }

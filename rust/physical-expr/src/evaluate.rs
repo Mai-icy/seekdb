@@ -857,7 +857,14 @@ impl PhysicalExpr {
                         }
                         error
                     })?;
-                    (!value.is_null()).then(|| postgres::type_output(&value, stored)).transpose()
+                    if value.is_null() {
+                        return Ok(None);
+                    }
+                    if stored == Oid::ANYENUM {
+                        // Enum arrays carry stable member OIDs through storage and comparison.
+                        return Ok(Some(value.enum_member().ok_or(Error::TypeMismatch)?.0.to_string()));
+                    }
+                    postgres::type_output(&value, stored).map(Some)
                 }).collect::<Result<Vec<_>, _>>()?;
                 let target = self.result_type().oid();
                 if matches!(target, Oid::INT2_VECTOR | Oid::OID_VECTOR) {

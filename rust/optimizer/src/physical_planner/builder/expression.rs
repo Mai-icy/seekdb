@@ -714,6 +714,8 @@ impl<'a> PhysicalExprBuilder<'a> {
                     // A constructed record already carries its PostgreSQL text.
                     element: if operands.first().and_then(Expr::try_return_type).is_some_and(|ty| ty.oid() == return_type.oid()) {
                         return_type.builtin().unwrap_or(Oid::TEXT_ARRAY)
+                    } else if return_type.enum_element().is_some() {
+                        Oid::ANYENUM
                     } else if return_type.record_element().is_some() {
                         operands.first().and_then(Expr::sql_type).and_then(|ty| ty.base_type().builtin())
                             .filter(|oid| !oid.is_true_array()).unwrap_or(Oid::TEXT)
@@ -1019,7 +1021,9 @@ impl<'a> PhysicalExprBuilder<'a> {
     fn assign_input(&mut self, mut input: Arc<PhysicalExpr>, target: SqlType) -> Result<Arc<PhysicalExpr>, PlanBuildError> {
         super::check_declaration(&target)?;
         let target = target.base_type().clone();
-        if target.range_subtype().is_some() || target.is_composite() || target.record_element().is_some() || target.is_named_enum() || target.is_blob() {
+        if target.range_subtype().is_some() || target.is_composite() || target.record_element().is_some()
+            || target.is_named_enum() || target.enum_element().is_some() || target.is_blob()
+        {
             return Self::build(PhysicalExprKind::AssignSqlValue { input, target: target.clone() }, target);
         }
         if target.is_varbinary() {

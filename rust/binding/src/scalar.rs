@@ -461,7 +461,9 @@ impl<'sql> OperandInput<'sql> {
             return self.bind(scope, context, location, parameters);
         };
         let Some(catalog) = parameters.builtins() else { return Ok(None) };
-        let element = if let Some(oid) = target.record_element() {
+        let element = if let Some(element) = target.enum_element() {
+            element.clone()
+        } else if let Some(oid) = target.record_element() {
             catalog.declaration(oid)?
         } else {
             let oid = target.oid().array_element().ok_or_else(sql_error::unsupported)?;
@@ -474,7 +476,7 @@ impl<'sql> OperandInput<'sql> {
                 return Ok(None);
             };
             let nested = expr.try_return_type().is_some_and(|ty| {
-                ty.oid().is_true_array() || ty.record_element().is_some()
+                ty.oid().is_true_array() || ty.record_element().is_some() || ty.enum_element().is_some()
             });
             let destination = if nested { target } else { &element };
             operands.push(crate::overload::coerce(
@@ -820,7 +822,10 @@ impl<'sql> OperandInput<'sql> {
                         }).collect::<Result<Vec<_>, _>>()?;
                         Some(crate::overload::builtin_declaration(oid, name, &sizes)?)
                     } else if !oid.is_builtin() && modifiers.is_empty() {
-                        catalog.named_array_type(oid)?
+                        match catalog.enum_array_type(oid)? {
+                            Some(ty) => Some(ty),
+                            None => catalog.named_array_type(oid)?,
+                        }
                     } else {
                         None
                     };
@@ -910,11 +915,14 @@ impl<'sql> OperandInput<'sql> {
                         return crate::subscript::read(catalog, base, axes, values).map(Some);
                     }
                     Self::Array(function, _, _) => {
-                        if let Some(element) = values[0].sql_type().and_then(|ty| ty.enum_element().cloned()) {
-                            if matches!(function, query::Function::ArrayMember) {
-                                values.swap(0, 1);
-                                return crate::overload::array_comparison(catalog, "=", false, values).map(Some);
-                            }
+                        let element = values[0].sql_type().and_then(|ty| ty.enum_element().cloned());
+                        if matches!(function, query::Function::ArrayMember)
+                            && (element.is_some() || values[1].try_return_type().is_some_and(sql_types::SqlType::is_named_enum))
+                        {
+                            values.swap(0, 1);
+                            return crate::overload::array_comparison(catalog, "=", false, values).map(Some);
+                        }
+                        if let Some(element) = element {
                             return crate::overload::call(*function, values, element).map(Some);
                         }
                         if matches!(function, query::Function::ArrayMember) {

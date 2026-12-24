@@ -640,6 +640,12 @@ pub(crate) fn coerce(
     if target.range_subtype().is_some() && value.sql_type().as_ref() == Some(&target) {
         return Ok(value);
     }
+    if target.is_named_enum() || target.enum_element().is_some() {
+        if let Expr::Parameter(BoundParameter::Prepare { index, sql_type: None }) = &value {
+            catalog.parameter_inference().infer(*index, &target)?;
+            return Ok(Expr::Parameter(BoundParameter::Prepare { index: *index, sql_type: Some(target) }));
+        }
+    }
     if let Some(element) = target.enum_element() {
         return enum_array_input(catalog, value, &target, element);
     }
@@ -647,10 +653,6 @@ pub(crate) fn coerce(
         return record::array(catalog, value, target, element, context);
     }
     if target.is_named_enum() {
-        if let Expr::Parameter(BoundParameter::Prepare { index, sql_type: None }) = &value {
-            catalog.parameter_inference().infer(*index, &target)?;
-            return Ok(Expr::Parameter(BoundParameter::Prepare { index: *index, sql_type: Some(target) }));
-        }
         if value.sql_type().as_ref() == Some(&target) {
             return Ok(value);
         }
@@ -992,7 +994,7 @@ pub(crate) fn explicit(
                     return_type: result,
                 })));
             }
-            return call(Function::EnumCast(oid), vec![value], result);
+            return coerce(catalog, value, result, Coercion::Explicit);
         }
         let target = SqlType::composite(oid).ok_or_else(sql_error::unsupported)?;
         return container_input(catalog, value, target, Coercion::Explicit, offset);
@@ -1265,6 +1267,11 @@ pub(super) fn subject_comparison(
     })
 }
 
+fn enum_array(catalog: &dyn Builtins, element: SqlType) -> error::Result<SqlType> {
+    let array = catalog.array_type_oid(element.oid())?.ok_or_else(sql_error::unsupported)?;
+    SqlType::enum_array(array, element).ok_or_else(sql_error::unsupported)
+}
+
 pub(crate) fn array_constructor(catalog: &dyn Builtins, mut values: Vec<Expr>, offset: usize) -> error::Result<Expr> {
     if values.is_empty() {
         let mut report = Diagnostic::error(SqlState::INDETERMINATE_DATATYPE,
@@ -1307,7 +1314,11 @@ pub(crate) fn array_constructor(catalog: &dyn Builtins, mut values: Vec<Expr>, o
         SqlType::record_array(array, element).ok_or_else(sql_error::unsupported)?
     } else {
         let ty = common(catalog, &mut values, "ARRAY")?;
-        if ty.sql_type.oid().is_true_array() {
+        if ty.sql_type.is_named_enum() {
+            enum_array(catalog, ty.sql_type)?
+        } else if ty.sql_type.enum_element().is_some() {
+            ty.sql_type
+        } else if ty.sql_type.oid().is_true_array() {
             ty.sql_type.oid().sql_type()
         } else {
             ty.sql_type.oid().array_type().ok_or_else(sql_error::unsupported)?.sql_type()
@@ -1345,9 +1356,12 @@ fn infer_comparison_array(
     if matches!(array, Expr::Null | Expr::Parameter(BoundParameter::Prepare { sql_type: None, .. }))
         || matches!(array, Expr::Literal(lit) if lit.form == LiteralForm::Text)
     {
-        let element = input(left).unwrap_or(Oid::TEXT);
-        let ty = element.array_type().ok_or_else(sql_error::unsupported)?;
-        *array = coerce(catalog, std::mem::replace(array, Expr::Null), ty.sql_type(), Coercion::Implicit)?;
+        let ty = if let Some(element) = left.sql_type().filter(SqlType::is_named_enum) {
+            enum_array(catalog, element)?
+        } else {
+            input(left).unwrap_or(Oid::TEXT).array_type().ok_or_else(sql_error::unsupported)?.sql_type()
+        };
+        *array = coerce(catalog, std::mem::replace(array, Expr::Null), ty, Coercion::Implicit)?;
     }
     Ok(())
 }
@@ -2079,8 +2093,7 @@ fn apply_signature(
     let enum_array = if proc.result == Oid::ANYARRAY && proc.args.contains(&Oid::ANYENUM) {
         let element = values.iter().filter_map(Expr::sql_type).find(SqlType::is_named_enum)
             .ok_or_else(sql_error::unsupported)?;
-        let array = catalog.array_type_oid(element.oid())?.ok_or_else(sql_error::unsupported)?;
-        Some(SqlType::enum_array(array, element).ok_or_else(sql_error::unsupported)?)
+        Some(enum_array(catalog, element)?)
     } else { None };
     let result = match proc.result {
         Oid::ANYARRAY if enum_array.is_some() => Oid::ANYARRAY,

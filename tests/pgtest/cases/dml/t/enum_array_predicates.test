@@ -1,0 +1,36 @@
+--disable_query_log
+CREATE TYPE priority AS ENUM ('low','medium','high','a,b','NULL');
+CREATE TYPE other_priority AS ENUM ('low','high');
+CREATE TABLE jobs (id int PRIMARY KEY, p priority);
+INSERT INTO jobs VALUES (1,'low'),(2,'medium'),(3,'high'),(4,NULL);
+
+-- An unknown input can acquire priority[], while ARRAY of unknowns defaults to text[].
+SELECT id,p = ANY('{low,high}') AS found,p <> ALL('{low,high}') AS missing,
+       p = ANY('{}') AS empty,p = ANY(NULL) AS null_array FROM jobs ORDER BY id;
+--error 42883
+SELECT p = ANY(ARRAY['low','high']) FROM jobs;
+--error 42883
+SELECT p = ANY(ARRAY['low'::other_priority]) FROM jobs;
+--error 22P02
+SELECT p = ANY('{low,bad}') FROM jobs WHERE false;
+--error 22P02
+SELECT p = ANY(ARRAY['bad']::priority[]) FROM jobs WHERE false;
+SELECT ARRAY['a,b'::priority,'NULL',NULL] AS labels,ARRAY[]::priority[] AS empty;
+SELECT id,ARRAY[p,'medium',NULL] AS labels,(ARRAY[p,'low'])[1] AS first_label,
+       p < ALL(ARRAY['medium'::priority,'high']) AS before_both
+FROM jobs ORDER BY id;
+PREPARE match_any AS SELECT id FROM jobs WHERE p = ANY($1) ORDER BY id;
+EXECUTE match_any('{low,high}');
+EXECUTE match_any(NULL);
+--error 22P02
+EXECUTE match_any('{bad}');
+DEALLOCATE match_any;
+PREPARE match_one AS SELECT id FROM jobs WHERE p = ANY(ARRAY[$1]::priority[]) ORDER BY id;
+EXECUTE match_one('medium');
+DEALLOCATE match_one;
+CREATE VIEW chosen AS SELECT id FROM jobs WHERE p = ANY(ARRAY['low'::priority,'high']);
+SELECT * FROM chosen ORDER BY id;
+DROP VIEW chosen;
+DROP TABLE jobs;
+DROP TYPE other_priority;
+DROP TYPE priority;
