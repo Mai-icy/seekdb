@@ -1,0 +1,21 @@
+rust/optimizer/src/logical_optimizer/mod.rs
+  s_d42133dcdf709c::t_b681d4c1cba869 22,37
+rust/optimizer/src/logical_optimizer/rules.rs
+  s_d42133dcdf709c::t_c3122541e8007d 117
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "20e27ce7c5b7b6a5bbaceeee2efc87cd39db6148",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}
