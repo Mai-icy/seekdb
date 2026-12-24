@@ -1,0 +1,23 @@
+rust/optimizer/src/physical_planner/join/mod.rs
+  s_aedb2627f08f0b::t_cec2e51f94305c 18,20-22,28-39,242-244
+rust/optimizer/src/physical_planner/join/pair.rs
+  s_aedb2627f08f0b::t_016c0024fcd7fe 18-19,24,36-37,83,105,109,157,180,202,228,231
+rust/sql/src/select.rs
+  s_aedb2627f08f0b::t_792f9b8a8d664d 44-66,76-79,81,1323
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "048c7ca0d9d4f6d235140c274ae2e07428de3479",
+  "prompts": {},
+  "sessions": {
+    "s_aedb2627f08f0b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29686-658a-7533-aa2b-a0b2d91646fa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}
