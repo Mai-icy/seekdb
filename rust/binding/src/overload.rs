@@ -1066,6 +1066,34 @@ pub(crate) fn comparison(
     bind_comparison(catalog, op, left, right, true)
 }
 
+/// DISTINCT retains native NULL-safe evaluation. Only the outer row is a
+/// list of operands. Nested records must already agree on their field types.
+pub(crate) fn distinct_operands(catalog: &dyn Builtins, left: &mut Expr, right: &mut Expr) -> error::Result<()> {
+    use InputType::{Known, Null, Row, String};
+    match (InputType::of(left), InputType::of(right)) {
+        (Row, Row) => {
+            let (Expr::Call { operands: a, .. }, Expr::Call { operands: b, .. }) = (&*left, &*right)
+                else { return Err(sql_error::unsupported()) };
+            for (l, r) in a.iter().zip(b.iter()) {
+                let Some((a, b)) = l.try_return_type().zip(r.try_return_type()) else { continue };
+                if a.record_fields().is_some() && b.record_fields().is_some() {
+                    record::check_comparable(catalog, a, b)?;
+                }
+            }
+        }
+        (Row, Null) | (Null, Row) => return Ok(()),
+        (Row, String(_)) | (String(_), Row) => return Err(sql_error::unsupported()),
+        (Row, Known(ty)) | (Known(ty), Row) if ty.record_fields() == Some(&[]) => return Ok(()),
+        (Row, _) | (_, Row) => {}
+        _ if [&*left, &*right].into_iter().any(|expr| expr.try_return_type().is_some_and(|ty| {
+            ty.base_type().is_named_enum() || ty.base_type().enum_element().is_some()
+        })) => {}
+        _ => return Ok(()),
+    }
+    comparison(catalog, query::Comparison::Eq, left, right)?;
+    Ok(())
+}
+
 pub(crate) fn membership(
     catalog: &dyn Builtins,
     operator: query::Comparison,

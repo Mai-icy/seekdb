@@ -17,6 +17,11 @@ id	before_key	same_key
 2	t	t
 3	f	f
 4	NULL	f
+id	different	row_present
+1	f	t
+2	t	t
+3	t	t
+4	t	t
 id
 3
 id	lo	hi

@@ -24,6 +24,15 @@ SELECT id,(p,id) < (SELECT 'medium'::priority,3) AS before_key,
        (p,id) = (SELECT 'medium'::priority,2) AS same_key
 FROM jobs ORDER BY id;
 
+-- DISTINCT treats a subquery as a scalar and nested records as typed fields.
+--error 42601
+SELECT (p,id) IS DISTINCT FROM (SELECT 'medium'::priority,2) FROM jobs;
+--error 42804
+SELECT (ROW(p,id),id) IS DISTINCT FROM (ROW('low',1),1) FROM jobs;
+SELECT id,(p,id) IS DISTINCT FROM (SELECT ROW('low'::priority,1)) AS different,
+       (p,id) IS DISTINCT FROM NULL::record AS row_present
+FROM jobs ORDER BY id;
+
 -- An earlier IS NULL occurrence remains untyped.
 --error 42P08
 PREPARE ambiguous AS SELECT id FROM jobs WHERE $1 IS NULL OR p=$1;

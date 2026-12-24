@@ -313,7 +313,9 @@ impl<'sql> PredicateInput<'sql> {
                 QuantifiedOperator::Comparison(comparison), OperandInput::read_membership_operand(left, context, depth + 1)?,
                 query, any, Some(offset),
             ))
-        } else if left.scalar_query().is_some() || right.scalar_query().is_some() {
+        } else if comparison != Comparison::NullSafeEq
+            && (left.scalar_query().is_some() || right.scalar_query().is_some())
+        {
             let operand = |node| OperandInput::read_membership_operand(node, context, depth + 1);
             Some(Self::Compare(comparison, [operand(left)?, operand(right)?], node.binary_operator_offset()))
         } else {
@@ -590,19 +592,8 @@ impl<'sql> PredicateInput<'sql> {
                         return catalog_comparison(catalog, *operator, left, right)
                             .map_err(|err| crate::diagnostic::locate_comparison(err, *offset)).map(Some);
                     }
-                    // Resolve every row field before NULL-safe evaluation can
-                    // short-circuit on an earlier field.
-                    let rows = [&left, &right].into_iter().all(|expr| {
-                        matches!(expr, Expr::Call { function: query::Function::Record, return_type, .. }
-                            if return_type.record_fields().is_some())
-                    });
-                    if rows || [&left, &right].into_iter().any(|expr| {
-                        expr.try_return_type().is_some_and(|ty|
-                            ty.base_type().is_named_enum() || ty.base_type().enum_element().is_some())
-                    }) {
-                        crate::overload::comparison(catalog, Comparison::Eq, &mut left, &mut right)
-                            .map_err(|err| crate::diagnostic::locate(err, *offset))?;
-                    }
+                    crate::overload::distinct_operands(catalog, &mut left, &mut right)
+                        .map_err(|err| crate::diagnostic::locate(err, *offset))?;
                 }
                 crate::type_rules::explicit_collation([&left, &right])?;
                 let Some(comparison_type) = bind_comparison(&mut left, &mut right) else { return Ok(None) };
