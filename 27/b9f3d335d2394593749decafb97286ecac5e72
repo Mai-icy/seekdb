@@ -1,0 +1,21 @@
+rust/codegen/src/query/scan_cost.rs
+  s_d42133dcdf709c::t_5765ab56d9814d 16-39,53
+rust/optimizer/src/physical_planner/cost.rs
+  s_d42133dcdf709c::t_fa69187433a2de 35,37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "27b9f3d335d2394593749decafb97286ecac5e72",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}
