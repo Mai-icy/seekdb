@@ -19,6 +19,36 @@ use ::sql_types::postgres::routines::ProcedureKind;
 use ::sql_types::Oid as TypeOid;
 
 impl<C: Catalog> Context<'_, C> {
+    fn refresh_enum_result(&self, ty: &mut SqlType) -> Result<(), Error<C::Error>> {
+        if self.direction != Direction::Load { return Ok(()); }
+        if let Some(fields) = ty.record_fields() {
+            if fields.iter().any(|(_, field)| field.is_named_enum() || field.enum_element().is_some()) {
+                let mut updated = fields.to_vec();
+                for (_, field) in &mut updated {
+                    self.refresh_enum_type(field)?;
+                }
+                *ty = SqlType::anonymous_record(updated).ok_or(Error::InvalidDefinition)?;
+            }
+            return Ok(());
+        }
+        self.refresh_enum_type(ty)
+    }
+
+    fn refresh_enum_type(&self, ty: &mut SqlType) -> Result<(), Error<C::Error>> {
+        if ty.is_named_enum() {
+            let current = self.catalog.enum_type(ty.oid()).map_err(Error::Catalog)?;
+            if !current.is_named_enum() || current.oid() != ty.oid() { return Err(Error::InvalidDefinition); }
+            *ty = current;
+        } else if let Some(element) = ty.enum_element() {
+            if self.catalog.record_array_oid(element.oid()).map_err(Error::Catalog)? != Some(ty.oid()) {
+                return Err(Error::InvalidDefinition);
+            }
+            let current = self.catalog.enum_type(element.oid()).map_err(Error::Catalog)?;
+            *ty = SqlType::enum_array(ty.oid(), current).ok_or(Error::InvalidDefinition)?;
+        }
+        Ok(())
+    }
+
     fn range_member(&mut self, argument: &mut Expr) -> Result<(), Error<C::Error>> {
         if let Expr::Call { function: function @ Function::Sql { .. }, sql, operands, return_type, .. } = argument {
             let children = self.call_operands(function, sql, operands, return_type, true)?;
@@ -264,6 +294,9 @@ impl<C: Catalog> Context<'_, C> {
                 return Err(Error::Unsupported);
             }
             self.expr(&mut t.expression)?;
+            if let Some(ty) = &mut t.sql_type {
+                self.refresh_enum_result(ty)?;
+            }
         }
         for col in &mut q.named_window_columns {
             self.column(col, 0)?;
@@ -598,6 +631,10 @@ impl<C: Catalog> Context<'_, C> {
                         if left.try_return_type().zip(right.try_return_type()).is_some_and(|(a, b)|
                             (a.base_type().is_named_enum() || a.base_type().enum_element().is_some())
                                 && a.base_type() == b.base_type()) => {}
+                    ComparisonOperator::Native(Comparison::NullSafeEq)
+                        if (matches!(left, Expr::Subquery { .. }) || matches!(right, Expr::Subquery { .. }))
+                            && left.try_return_type().zip(right.try_return_type()).is_some_and(|(a, b)|
+                                a.record_fields().is_some() && a == b) => {}
                     ComparisonOperator::Native(Comparison::NullSafeEq) => {
                         let (Expr::Call { function: Function::Record, operands: a, return_type: at, .. },
                              Expr::Call { function: Function::Record, operands: b, return_type: bt, .. }) =
@@ -1183,6 +1220,20 @@ impl<C: Catalog> Context<'_, C> {
             {
                 return Err(Error::Unsupported);
             }
+            // Result descriptors are stored independently of literals and
+            // columns, including on intermediate expressions.
+            let result = match expr {
+                // Field validation first checks the stored record layout.
+                Expr::Call { function: Function::Field(_), .. } => None,
+                Expr::Call { return_type, .. } | Expr::Coalesce { return_type, .. } => Some(return_type),
+                Expr::Subquery { return_type, .. } | Expr::OutputRef { return_type, .. }
+                | Expr::OuterOutput { return_type, .. } => return_type.as_mut(),
+                Expr::Case(c) => c.return_type.as_mut(),
+                Expr::Aggregate(a) => a.return_type.as_mut(),
+                Expr::Window(w) => w.return_type.as_mut(),
+                _ => None,
+            };
+            if let Some(ty) = result { self.refresh_enum_result(ty)?; }
             match expr {
                 field @ Expr::Call { function: Function::Field(_), .. } => {
                     self.visit_value(field, preserve_result)?;
@@ -1226,6 +1277,7 @@ impl<C: Catalog> Context<'_, C> {
                     if fields.get(*slot).map(|(_, ty)| ty) != Some(return_type) {
                         return Err(Error::InvalidDefinition);
                     }
+                    self.refresh_enum_result(return_type)?;
                     return self.expr(value);
                 }
                 let record = self.catalog.record_fields(ty.oid()).map_err(Error::Catalog)?;
