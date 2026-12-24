@@ -1,0 +1,61 @@
+rust/optimizer/src/physical_planner/join/pair.rs
+  s_d42133dcdf709c::t_93e84bfb98613d 16,18-19,30,33-37,40-49,52-61,63,65-74,79-84,87,90,126,130-136,143-146,150,160-164,169-173,207,211-217,219,228-229,242,245,248,266,270-276,281,284,289-298,301,304,307-308,311,315-323,327-338
+  s_d42133dcdf709c::t_e9eeebe7fdbc41 339
+rust/optimizer/src/physical_planner/query/branch_membership.rs
+  s_d42133dcdf709c::t_469b0bfc16e3d4 117
+rust/optimizer/src/physical_planner/query/lateral_join/seek.rs
+  s_d42133dcdf709c::t_469b0bfc16e3d4 93,153
+rust/optimizer/src/physical_planner/join/mod.rs
+  s_d42133dcdf709c::t_9fab7a64310847 17,21-23,25-28,175,177-178,192-193,196,199,390,404-406
+  s_d42133dcdf709c::t_93e84bfb98613d 164,168-171,173,179,181,267,271,351,358,361,366,378,407-410
+  s_d42133dcdf709c::t_84624f34b880cc 163,165-167,172,176,180,182,185-189,191,197-198,200,204,207,215-216,218-254,256-266,268-270,272-286,288-334,336-350,352-354,356-357,359-360,362-365,367-377,379-387,391-403
+rust/optimizer/src/physical_planner/query/lateral_join/partitions/levels.rs
+  s_d42133dcdf709c::t_469b0bfc16e3d4 247
+rust/optimizer/src/physical_planner/query.rs
+  s_d42133dcdf709c::t_469b0bfc16e3d4 189-195,541
+  s_d42133dcdf709c::t_9fab7a64310847 2453-2454
+rust/optimizer/src/physical_planner/query/dimensions/projected.rs
+  s_d42133dcdf709c::t_469b0bfc16e3d4 125
+rust/optimizer/src/physical_planner/query/partition_pairs/ordered_key.rs
+  s_d42133dcdf709c::t_469b0bfc16e3d4 54
+rust/optimizer/src/physical_planner/query/partition_pairs/probe.rs
+  s_d42133dcdf709c::t_469b0bfc16e3d4 76
+rust/sql/src/select.rs
+  s_d42133dcdf709c::t_469b0bfc16e3d4 1314-1317,1357,1382-1402
+  s_d42133dcdf709c::t_217e10c850c9a8 1403
+rust/optimizer/src/lib.rs
+  s_d42133dcdf709c::t_469b0bfc16e3d4 42,77,364,1101,1276,1291,1304
+rust/optimizer/src/logical_plan.rs
+  s_d42133dcdf709c::t_469b0bfc16e3d4 68-72,75-86,88-92,94-98,135,171
+  s_d42133dcdf709c::t_8cb1132b946ddb 73-74,87,93
+rust/optimizer/src/physical_planner/query/partition_pairs/projected.rs
+  s_d42133dcdf709c::t_469b0bfc16e3d4 63
+rust/optimizer/src/physical_planner/block.rs
+  s_d42133dcdf709c::t_9fab7a64310847 23,40-43,103
+  s_d42133dcdf709c::t_469b0bfc16e3d4 86,163
+tests/pgtest/cases/dml/r/dp_join.result
+  s_d42133dcdf709c::t_d58bf3e3fff438 23-41
+tests/pgtest/cases/dml/t/dp_join.test
+  s_d42133dcdf709c::t_07770784f05974 18-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "290c9364082a0e79ed96a015c04fec6482c940a0",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_469b0bfc16e3d4": 185,
+    "t_93e84bfb98613d": 185,
+    "t_9fab7a64310847": 185
+  }
+}

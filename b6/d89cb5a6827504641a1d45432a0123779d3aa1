@@ -1,0 +1,27 @@
+rust/optimizer/src/physical_planner/join/membership.rs
+  s_d42133dcdf709c::t_f8509455d66b11 1-259
+rust/optimizer/src/physical_planner/join/mod.rs
+  s_d42133dcdf709c::t_21127763a7fd6c 18
+rust/sql/src/session/write/commands.rs
+  s_d42133dcdf709c::t_9f574f4c63dbb5 128,137-146,150,644,650,660-662
+rust/sql/src/session/write/commands/description.rs
+  s_d42133dcdf709c::t_05fee89a67b84e 47-51,65-67
+rust/sql/src/session/write/commands/membership.rs
+  s_d42133dcdf709c::t_061b1a59dbc0d3 20,22,54-58,61-74,100,113,121-123,133,137-141,143-147,149,153,156,158-160,162
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "b6d89cb5a6827504641a1d45432a0123779d3aa1",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

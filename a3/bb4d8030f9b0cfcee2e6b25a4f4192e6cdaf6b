@@ -1,0 +1,28 @@
+tests/pgtest/cases/dml/r/dp_join.result
+  s_d42133dcdf709c::t_6288a048a9ac6f 1-22
+tests/pgtest/cases/dml/t/dp_join.test
+  s_d42133dcdf709c::t_cc9eda0dd914a2 1-18
+rust/executor/src/lib.rs
+  h_7188249216513d 17-29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "a3bb4d8030f9b0cfcee2e6b25a4f4192e6cdaf6b",
+  "prompts": {},
+  "humans": {
+    "h_7188249216513d": {
+      "author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}
