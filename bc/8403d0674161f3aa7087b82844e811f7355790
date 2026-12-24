@@ -75,6 +75,7 @@ rust/optimizer/src/physical_planner/query/lateral_join/aggregate_lookup.rs
   s_d42133dcdf709c::t_1b51790eac6f1f 20,85
 rust/optimizer/src/physical_planner/query/lateral_join.rs
   s_d42133dcdf709c::t_36154b8a4259bc 19
+  s_d42133dcdf709c::t_654cc638e9b049 310,532,797
 rust/optimizer/src/physical_planner/query/anti.rs
   s_d42133dcdf709c::t_7034a1ac86cc1e 20-21,125,129,132,194,246,248,305,311,404,459,463,503
 rust/optimizer/src/physical_planner/query/partition_pairs/ordered_key.rs
@@ -91,6 +92,7 @@ rust/optimizer/src/physical_planner/query/dimensions/indexed.rs
   s_d42133dcdf709c::t_09679051857d6b 19
 rust/optimizer/src/physical_planner/query/full_keys.rs
   s_d42133dcdf709c::t_21984f903386d3 17,154,194,201,273,291,353-354
+  s_d42133dcdf709c::t_654cc638e9b049 290,351
 rust/optimizer/src/physical_planner/query/partition_pairs/probe.rs
   s_d42133dcdf709c::t_7e371afd0f1975 20
 rust/optimizer/src/physical_planner/query/reduce.rs
@@ -147,6 +149,7 @@ rust/sql/src/session/write/exists.rs
   s_d42133dcdf709c::t_d675e0c9463108 185
 rust/optimizer/src/physical_planner/query/lateral_join/restrict.rs
   s_d42133dcdf709c::t_7bb483730e6999 21
+  s_d42133dcdf709c::t_654cc638e9b049 343
 rust/optimizer/src/physical_planner/query/window_join.rs
   s_d42133dcdf709c::t_2b967d300d7252 18,60
 rust/optimizer/src/physical_planner/query/partition_pairs/membership.rs
@@ -197,6 +200,7 @@ rust/optimizer/src/physical_planner/query/full_constant.rs
   s_d42133dcdf709c::t_9197c58541755f 21,156,339,357
 rust/optimizer/src/physical_planner/query/merge_group.rs
   s_d42133dcdf709c::t_4c46f44ad5571b 18,222,341
+  s_d42133dcdf709c::t_654cc638e9b049 118
 rust/sql/src/session/write/merge/singleton.rs
   s_d42133dcdf709c::t_9dcbe622e0d861 76
 rust/optimizer/src/physical_planner/query/parameterized.rs
@@ -263,6 +267,7 @@ rust/optimizer/src/physical_planner/query/product.rs
   s_d42133dcdf709c::t_c4076f3b8354ba 18,273,503
 rust/optimizer/src/physical_planner/query/memoize.rs
   s_d42133dcdf709c::t_8fa5b42fbcbad7 173,176-177,242-243,265,267-268,284-285,339,556,608
+  s_d42133dcdf709c::t_654cc638e9b049 409,469
 rust/optimizer/src/physical_planner/query/coalesced.rs
   s_d42133dcdf709c::t_f15a806d297c24 18,140,143
 rust/optimizer/src/physical_planner/query/probe_chain.rs
@@ -314,6 +319,7 @@ rust/optimizer/Cargo.toml
   s_d42133dcdf709c::t_36a5bdf7aaa8b3 12-20
 rust/optimizer/src/physical_planner/query/grouping.rs
   s_d42133dcdf709c::t_65bbe7dd4eefc0 235,305,308,372,393,397
+  s_d42133dcdf709c::t_654cc638e9b049 356
 rust/optimizer/src/physical_planner/query/partition_pairs/computed/chain/group.rs
   s_d42133dcdf709c::t_6aedbb03b0554c 18
 rust/optimizer/src/physical_planner/query/lateral_join/append_lookup.rs
@@ -356,5 +362,8 @@ rust/optimizer/src/physical_planner/query/covering.rs
       },
       "human_author": "Maiicy <Maiicy@foxmail.com>"
     }
+  },
+  "trace_turns": {
+    "t_654cc638e9b049": 200
   }
 }
