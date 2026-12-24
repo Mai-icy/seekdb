@@ -597,6 +597,16 @@ impl<C: Catalog> Context<'_, C> {
                     ComparisonOperator::Native(Comparison::NullSafeEq)
                         if left.try_return_type().zip(right.try_return_type()).is_some_and(|(a, b)|
                             a.base_type().is_named_enum() && a.base_type() == b.base_type()) => {}
+                    ComparisonOperator::Native(Comparison::NullSafeEq) => {
+                        let (Expr::Call { function: Function::Record, operands: a, return_type: at, .. },
+                             Expr::Call { function: Function::Record, operands: b, return_type: bt, .. }) =
+                            (&*left, &*right) else { return Err(Error::Unsupported) };
+                        if at.record_fields().is_none() || bt.record_fields().is_none() || a.len() != b.len()
+                            || a.iter().zip(b.iter()).any(|(l, r)| l.sql_type() != r.sql_type())
+                        {
+                            return Err(Error::Unsupported);
+                        }
+                    }
                     ComparisonOperator::Native(Comparison::Eq | Comparison::Ne) => {
                         let operand = match &*right {
                             Expr::Quantified { query, .. } => query.as_ref(),

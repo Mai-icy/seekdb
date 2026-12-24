@@ -1417,7 +1417,7 @@ pub(crate) fn array_comparison(
 }
 
 /// GREATEST and LEAST select a common type before comparing values.
-/// A named record or enum needs its own ordering, not its text encoding.
+/// Named enums carry the declaration order used by scalar comparison.
 pub(crate) fn min_max(
     catalog: &dyn Builtins,
     greatest: bool,
@@ -1427,14 +1427,14 @@ pub(crate) fn min_max(
         return Err(sql_error::syntax());
     }
     if values.iter().filter_map(Expr::sql_type)
-        .any(|ty| !ty.is_null() && ty.base_type().builtin().is_none())
+        .any(|ty| !ty.is_null() && ty.base_type().builtin().is_none() && !ty.base_type().is_named_enum())
     {
         return Err(sql_error::unsupported());
     }
     let name = if greatest { "GREATEST" } else { "LEAST" };
     let return_type = common(catalog, &mut values, name)?.sql_type;
     let base = return_type.base_type();
-    if !(base.is_numeric() || base.text_collation().is_some()
+    if !(base.is_numeric() || base.is_named_enum() || base.text_collation().is_some()
         || matches!(base.builtin(), Some(
             Oid::BOOL | Oid::DATE | Oid::TIMESTAMP | Oid::TIMESTAMPTZ | Oid::BYTEA
         )))

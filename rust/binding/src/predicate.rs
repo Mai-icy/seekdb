@@ -122,6 +122,13 @@ impl BindPredicate for Predicate {
         operand: Expr, negated: bool, location: ColumnScope, scope: &Namespace<'_, '_>,
         sql_auto_is_null: bool, catalog: &dyn crate::BindingCatalog,
     ) -> error::Result<Self> {
+        // IS NULL supplies no type, even if a later occurrence of the same
+        // parameter acquires one from a comparison.
+        if let (Some(types), Expr::Parameter(query::BoundParameter::Prepare { index, sql_type: None })) =
+            (catalog.builtins(), &operand)
+        {
+            types.parameter_inference().record_untyped(*index);
+        }
         let column = match &operand {
             Expr::Column(ColumnRef::Column(reference)) if location == ColumnScope::Where && !negated => {
                 let table = &scope.tables[reference.relation.0];
@@ -583,8 +590,13 @@ impl<'sql> PredicateInput<'sql> {
                         return catalog_comparison(catalog, *operator, left, right)
                             .map_err(|err| crate::diagnostic::locate_comparison(err, *offset)).map(Some);
                     }
-                    // DISTINCT uses equality's enum conversions and keeps its own NULL semantics.
-                    if [&left, &right].into_iter().any(|expr| {
+                    // Resolve every row field before NULL-safe evaluation can
+                    // short-circuit on an earlier field.
+                    let rows = [&left, &right].into_iter().all(|expr| {
+                        matches!(expr, Expr::Call { function: query::Function::Record, return_type, .. }
+                            if return_type.record_fields().is_some())
+                    });
+                    if rows || [&left, &right].into_iter().any(|expr| {
                         expr.try_return_type().is_some_and(|ty| ty.base_type().is_named_enum())
                     }) {
                         crate::overload::comparison(catalog, Comparison::Eq, &mut left, &mut right)

@@ -1,0 +1,40 @@
+--disable_query_log
+CREATE TYPE priority AS ENUM ('low','medium','high');
+CREATE TYPE other_priority AS ENUM ('low','high');
+CREATE TABLE jobs (id int PRIMARY KEY, p priority, hit int);
+INSERT INTO jobs VALUES (1,'low',0),(2,'medium',0),(3,'high',0),(4,NULL,0);
+
+-- A mismatch on id must not hide a bad label in the next field.
+--error 22P02
+UPDATE jobs SET hit=1 WHERE (id,p) IS DISTINCT FROM (0,'bad');
+SELECT id,hit FROM jobs ORDER BY id;
+SELECT id,(p,id) IS DISTINCT FROM ('medium',2) AS different,
+       (p,id) IS NOT DISTINCT FROM (NULL,4) AS both_null
+FROM jobs ORDER BY id;
+--error 42883
+SELECT (p,id) IS DISTINCT FROM ('low'::other_priority,1) FROM jobs;
+PREPARE diff AS SELECT id FROM jobs WHERE ($1,2) IS DISTINCT FROM (p,id) ORDER BY id;
+EXECUTE diff('medium');
+--error 22P02
+EXECUTE diff('bad');
+DEALLOCATE diff;
+
+-- An earlier IS NULL occurrence remains untyped.
+--error 42P08
+PREPARE ambiguous AS SELECT id FROM jobs WHERE $1 IS NULL OR p=$1;
+PREPARE typed AS SELECT id FROM jobs WHERE p=$1 AND $1 IS NOT NULL ORDER BY id;
+EXECUTE typed('high');
+DEALLOCATE typed;
+
+-- Enum order differs from lexical order. NULL inputs are ignored.
+SELECT id,LEAST(p,'medium') AS lo,GREATEST('medium',p) AS hi FROM jobs ORDER BY id;
+SELECT LEAST(NULL::priority,NULL) AS empty;
+--error 22P02
+SELECT GREATEST(p,'bad') FROM jobs WHERE false;
+CREATE VIEW chosen AS SELECT id,LEAST(p,'medium') AS chosen_p FROM jobs
+WHERE (p,id) IS DISTINCT FROM ('medium',2);
+SELECT * FROM chosen ORDER BY id;
+DROP VIEW chosen;
+DROP TABLE jobs;
+DROP TYPE other_priority;
+DROP TYPE priority;
