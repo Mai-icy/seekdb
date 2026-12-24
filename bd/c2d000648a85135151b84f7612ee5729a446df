@@ -1,15 +1,35 @@
 rust/codegen/src/access.rs
   s_d42133dcdf709c::t_a5ba65a1d6fe12 27-28,29,68
+  s_d42133dcdf709c::t_a78b2e3cca0409 26,40-41,69,107-108
 rust/codegen/src/lib.rs
   s_d42133dcdf709c::t_50f97b8757d1b6 25
 rust/codegen/src/lower.rs
   s_d42133dcdf709c::t_3254d9f07accdc 62-72,75-78
+  s_d42133dcdf709c::t_a78b2e3cca0409 73-74
 rust/optimizer/src/lib.rs
   s_d42133dcdf709c::t_a9dff59ed4218d 32
+  s_d42133dcdf709c::t_a78b2e3cca0409 31,33
 rust/optimizer/src/physical_planner/mod.rs
   s_d42133dcdf709c::t_6808a032e0d2dc 1-16
+  s_d42133dcdf709c::t_a78b2e3cca0409 17-18
 rust/optimizer/src/physical_planner/scan/mod.rs
   s_d42133dcdf709c::t_bdcacce99bfb7c 1-17
+rust/sql/src/write.rs
+  s_d42133dcdf709c::t_a78b2e3cca0409 378-386,554
+rust/optimizer/src/physical_planner/scan/access.rs
+  s_d42133dcdf709c::t_a78b2e3cca0409 1-306
+rust/codegen/src/query/scan_cost.rs
+  s_d42133dcdf709c::t_a78b2e3cca0409 15,17-18,38,53
+rust/codegen/src/lower/write.rs
+  s_d42133dcdf709c::t_a78b2e3cca0409 50,53-54
+rust/codegen/src/query.rs
+  s_d42133dcdf709c::t_a78b2e3cca0409 4109-4119
+rust/optimizer/src/physical_planner/cost.rs
+  s_d42133dcdf709c::t_a78b2e3cca0409 1-76
+rust/sql/src/session/copy.rs
+  s_d42133dcdf709c::t_a78b2e3cca0409 501
+rust/sql/src/write/view.rs
+  s_d42133dcdf709c::t_a78b2e3cca0409 632
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -25,5 +45,8 @@ rust/optimizer/src/physical_planner/scan/mod.rs
       },
       "human_author": "Maiicy <Maiicy@foxmail.com>"
     }
+  },
+  "trace_turns": {
+    "t_a78b2e3cca0409": 200
   }
 }
