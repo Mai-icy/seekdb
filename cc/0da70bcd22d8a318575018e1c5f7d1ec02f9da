@@ -79,6 +79,7 @@ rust/sql/src/session/explain/mutation/modify.rs
     }
   },
   "trace_turns": {
+    "t_19d155349043b3": 100,
     "t_99ee4fc3224860": 95
   }
 }
