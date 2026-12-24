@@ -1,6 +1,7 @@
 rust/optimizer/src/physical_planner/query.rs
   s_d42133dcdf709c::t_f02bb2cb296ff0 82
   s_d42133dcdf709c::t_b80959fa6838cf 70,80-81,83,308-321,333,335-337,886-887,2600-2601,2603-2604,3195-3204
+  s_d42133dcdf709c::t_80f3c1a720d29b 84
 rust/optimizer/src/logical_plan/mod.rs
   s_d42133dcdf709c::t_ebb004a960d632 18-19,37
 rust/optimizer/src/logical_plan/source.rs
@@ -39,6 +40,7 @@ rust/optimizer/src/logical_optimizer/push_down.rs
     }
   },
   "trace_turns": {
+    "t_80f3c1a720d29b": 200,
     "t_f02bb2cb296ff0": 191
   }
 }
