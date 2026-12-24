@@ -16,6 +16,7 @@ rust/optimizer/src/query_optimizer/mod.rs
   s_d42133dcdf709c::t_d073f1bbe945cd 1-20,149,152-153,155-157,159-161
 rust/optimizer/src/logical_plan/mod.rs
   s_d42133dcdf709c::t_3d4e08f37ee1b3 1-84,86-113,114-116,118-772,778-779,787,800,818-822,855-857,859,862,865-925,928-1397
+  s_d42133dcdf709c::t_4f46f6c42c9b50 85,117,773-777,780-786,788-799,801-817,823-854,858,860-861,863-864,926-927
 rust/sql/src/select/inline.rs
   s_d42133dcdf709c::t_3d4e08f37ee1b3 15,17-19,26-27,37,54,61
 rust/optimizer/src/lib.rs
@@ -68,6 +69,7 @@ rust/sql/src/write/view.rs
     }
   },
   "trace_turns": {
-    "t_3d4e08f37ee1b3": 188
+    "t_3d4e08f37ee1b3": 188,
+    "t_4f46f6c42c9b50": 200
   }
 }
