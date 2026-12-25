@@ -1,0 +1,14 @@
+rust/sql/src/session/ddl/routine/atomic.rs
+  h_7188249216513d 103,106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "8212c12946758aedec74ed2684db7980a5ca8e9e",
+  "prompts": {},
+  "humans": {
+    "h_7188249216513d": {
+      "author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}
