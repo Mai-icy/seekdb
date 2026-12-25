@@ -1,0 +1,26 @@
+rust/parser/src/grammar.rs
+  s_aedb2627f08f0b::t_01ab0787ea8917 3018-3022,3043-3047
+  s_aedb2627f08f0b::t_57cb3c42aa1d51 3048
+tests/pgtest/cases/transaction/t/simple_batch.test
+  s_aedb2627f08f0b::t_307d3cab035439 10-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "d9f042ff319b0c86c8789650a33f9d480374c33c",
+  "prompts": {},
+  "sessions": {
+    "s_aedb2627f08f0b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29686-658a-7533-aa2b-a0b2d91646fa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_01ab0787ea8917": 171,
+    "t_307d3cab035439": 171
+  }
+}
