@@ -30,6 +30,7 @@ docs/developer-guide/en/rust-dml-rules.md
     }
   },
   "trace_turns": {
-    "t_0236a08e830ce4": 100
+    "t_0236a08e830ce4": 100,
+    "t_b3704eb8572741": 140
   }
 }
