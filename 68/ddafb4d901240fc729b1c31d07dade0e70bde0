@@ -31,6 +31,7 @@ tests/pgtest/cases/ddl/r/rewrite_siblings.result
     }
   },
   "trace_turns": {
+    "t_8b717624bc726f": 140,
     "t_a6e26c8d1fa210": 108,
     "t_ce84b189d91d4f": 108,
     "t_d6d3e1377a4e76": 108
