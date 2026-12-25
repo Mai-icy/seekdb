@@ -73,6 +73,7 @@ rust/sql/src/write/view.rs
   "trace_turns": {
     "t_1e698f31b4a635": 146,
     "t_353d2d1836f31f": 146,
+    "t_6a079923d9ed08": 147,
     "t_bc0d8573d6814e": 146
   }
 }
