@@ -42,6 +42,7 @@ rust/sql/src/rows.rs
   s_aedb2627f08f0b::t_d1e82513689028 32,38,564,573,578,580,586,593,627,645,653,662,680,693,695-696
 rust/sql/src/rows/views.rs
   s_aedb2627f08f0b::t_7c062d08861b03 15,57-73,133,156
+  s_aedb2627f08f0b::t_cb842a0864f3be 56
 rust/sql/src/rows/views/join.rs
   s_aedb2627f08f0b::t_cbe125cb043154 15,17,33,56,76-77,79,89,93-94,103
 rust/sql/src/rows/write.rs
@@ -74,6 +75,7 @@ rust/sql/src/write/view.rs
     "t_1e698f31b4a635": 146,
     "t_353d2d1836f31f": 146,
     "t_6a079923d9ed08": 147,
-    "t_bc0d8573d6814e": 146
+    "t_bc0d8573d6814e": 146,
+    "t_cb842a0864f3be": 176
   }
 }
