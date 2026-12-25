@@ -90,5 +90,8 @@ rust/sql/src/session/write.rs
       },
       "human_author": "Maiicy <Maiicy@foxmail.com>"
     }
+  },
+  "trace_turns": {
+    "t_cbd42d874fd808": 146
   }
 }
