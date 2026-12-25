@@ -25,5 +25,8 @@ rust/sql/src/session/ddl.rs
       },
       "human_author": "Maiicy <Maiicy@foxmail.com>"
     }
+  },
+  "trace_turns": {
+    "t_41e283e0a22514": 146
   }
 }
