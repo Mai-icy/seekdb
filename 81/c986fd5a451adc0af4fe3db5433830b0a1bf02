@@ -1,5 +1,6 @@
 rust/sql/src/session/write/rule.rs
   s_aedb2627f08f0b::t_cf4785453ea4b4 127-129,134,141,144-147,149-151,179,181-182
+  s_aedb2627f08f0b::t_8a3f273d00911b 148,180
 tests/pgtest/cases/ddl/r/rewrite_images.result
   s_aedb2627f08f0b::t_6ef84bc0d7de97 17-18
 tests/pgtest/cases/ddl/t/rewrite_images.test
@@ -21,6 +22,7 @@ tests/pgtest/cases/ddl/t/rewrite_images.test
     }
   },
   "trace_turns": {
+    "t_8a3f273d00911b": 140,
     "t_cf4785453ea4b4": 131
   }
 }
