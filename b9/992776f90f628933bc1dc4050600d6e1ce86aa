@@ -1,0 +1,37 @@
+rust/sql/src/session/write/dml.rs
+  s_aedb2627f08f0b::t_b174b636b68f48 23,28,176,198-199,201,203
+  s_aedb2627f08f0b::t_8e92debaf9176d 200,216-255
+  s_aedb2627f08f0b::t_b661571c9fd94d 256-257
+rust/sql/src/select.rs
+  s_aedb2627f08f0b::t_b174b636b68f48 1113-1117,1119-1143
+rust/sql/src/lib.rs
+  s_aedb2627f08f0b::t_b174b636b68f48 162-172
+rust/rewrite/src/lib.rs
+  s_aedb2627f08f0b::t_b174b636b68f48 17,23-24,27,29-39,43-46,48-58,62-63,67,72,78,83-84
+  s_aedb2627f08f0b::t_8044648e76f671 25-26,28,42,47,74-75
+  s_aedb2627f08f0b::t_e67eb5c323e28b 40-41
+docs/developer-guide/en/rust-dml-rules.md
+  s_aedb2627f08f0b::t_bcbf86cda86edc 76,80-86
+  s_aedb2627f08f0b::t_cac02d640d1fac 87
+rust/rewrite/src/write.rs
+  s_aedb2627f08f0b::t_b174b636b68f48 54,71,73-74,101,106,108,146-147
+  s_aedb2627f08f0b::t_8044648e76f671 227-229,232-240
+  s_aedb2627f08f0b::t_a707c253dd5314 208-226,230-231,241-245
+  s_aedb2627f08f0b::t_505e1b478bfcc2 246
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "b9992776f90f628933bc1dc4050600d6e1ce86aa",
+  "prompts": {},
+  "sessions": {
+    "s_aedb2627f08f0b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29686-658a-7533-aa2b-a0b2d91646fa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}
