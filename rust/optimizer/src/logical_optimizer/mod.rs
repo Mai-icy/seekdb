@@ -14,6 +14,7 @@
 
 //! Structural and predicate rewrites over bound plans.
 
+mod bounds;
 mod conjunction;
 mod disjunction;
 mod order;
@@ -23,10 +24,12 @@ mod push_down;
 mod rules;
 mod tree;
 
+pub(crate) use bounds::incompatible;
 pub use conjunction::SimplifyConjunctions;
 pub use disjunction::FactorDisjunctions;
 pub use order::SimplifyOrder;
 pub use outer::ReduceOuterJoins;
+pub(crate) use predicate::fixed_column;
 pub use predicate::{Phase, Pipeline, PredicateRule};
 pub use push_down::PredicatePushDown;
 pub use rules::{FoldIntegerKeys, PruneRanges};
