@@ -14,7 +14,7 @@
 
 //! Schedule local rewrites of bound filter predicates.
 
-use query::Predicate;
+use query::{ColumnRef, Expr, Predicate};
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Phase {
@@ -96,4 +96,35 @@ impl Pipeline {
         }
         changed
     }
+}
+
+/// Only native comparisons on bound integer columns can change evaluation order.
+fn column(expr: &Expr) -> Option<usize> {
+    let Expr::Column(ColumnRef::Column(v)) = expr else {
+        return None;
+    };
+    (v.column_type.sql_type.is_signed_integer() && v.catalog_id().is_some()).then_some(v.relation.0)
+}
+
+pub(super) fn restriction(test: &Predicate) -> Option<usize> {
+    let Predicate::Compare {
+        left,
+        right: Expr::SignedInteger { .. },
+        operator,
+        comparison_type: query::ComparisonType::Value,
+    } = test
+    else {
+        return None;
+    };
+    crate::access::key_comparison(*operator)?;
+    if !test.is_immutable() {
+        return None;
+    }
+    column(left)
+}
+
+pub(super) fn join_key(test: &Predicate) -> bool {
+    matches!(test, Predicate::Compare { left, right, operator, .. }
+        if column(left).zip(column(right)).is_some_and(|(a, b)| a != b)
+            && crate::access::key_comparison(*operator) == Some(query::Comparison::Eq) && test.is_immutable())
 }

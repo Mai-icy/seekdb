@@ -15,41 +15,11 @@
 //! Move simple single-relation WHERE terms to their base inputs. Keep the
 //! column identities in the enclosing join scope until physical slot binding.
 
+use super::predicate::{join_key, restriction};
 use super::PlanRule;
 use crate::{logical_plan::join::Spine, JoinScope, LogicalPlan, Unsupported};
-use query::{ColumnRef, Expr, Predicate};
 
 pub struct PredicatePushDown;
-
-fn column(expr: &Expr) -> Option<usize> {
-    let Expr::Column(ColumnRef::Column(v)) = expr else {
-        return None;
-    };
-    (v.column_type.sql_type.is_signed_integer() && v.catalog_id().is_some()).then_some(v.relation.0)
-}
-
-fn local(test: &Predicate) -> Option<usize> {
-    let Predicate::Compare {
-        left,
-        right: Expr::SignedInteger { .. },
-        operator,
-        ..
-    } = test
-    else {
-        return None;
-    };
-    crate::access::key_comparison(*operator)?;
-    if !test.is_immutable() {
-        return None;
-    }
-    column(left)
-}
-
-fn join_key(test: &Predicate) -> bool {
-    matches!(test, Predicate::Compare { left, right, operator, .. }
-        if column(left).zip(column(right)).is_some_and(|(a, b)| a != b)
-            && crate::access::key_comparison(*operator) == Some(query::Comparison::Eq) && test.is_immutable())
-}
 
 impl PlanRule for PredicatePushDown {
     fn rewrite(&self, node: &mut LogicalPlan<'_>) -> Result<(), Unsupported> {
@@ -74,10 +44,10 @@ impl PlanRule for PredicatePushDown {
         };
         // Never move a predicate past a volatile or potentially throwing
         // condition. Validate the entire chain before moving the first term.
-        if !predicates.iter().any(|p| local(p).is_some())
+        if !predicates.iter().any(|p| restriction(p).is_some())
             || !predicates
                 .iter()
-                .all(|p| join_key(p) || local(p).is_some_and(|slot| slot < n))
+                .all(|p| join_key(p) || restriction(p).is_some_and(|slot| slot < n))
         {
             return Ok(());
         }
@@ -99,7 +69,7 @@ impl PlanRule for PredicatePushDown {
             return Ok(());
         }
         for term in std::mem::take(predicates) {
-            let Some(slot) = local(&term) else {
+            let Some(slot) = restriction(&term) else {
                 predicates.push(term);
                 continue;
             };
