@@ -17,7 +17,7 @@
 //! key alone cannot prove that a group or a sort prefix is unique.
 
 use super::Catalog;
-use query::{ColumnRef, Expr, Query, RangeTableEntry, SortKey, TargetEntry};
+use query::{ColumnRef, Expr, Predicate, Query, RangeTableEntry, SortKey, TargetEntry};
 use sql_types::query::SortComparison;
 
 fn column(expr: &Expr) -> Option<u64> {
@@ -39,6 +39,16 @@ fn columns(keys: &[SortKey], output: &[TargetEntry<'_>]) -> Option<Vec<u64>> {
             })
         })
         .collect()
+}
+
+// A top-level strict conjunct excludes NULLs from every surviving row.
+// Disjunctions and comparisons with user-defined semantics prove nothing.
+fn required(p: &Predicate) -> Option<u64> {
+    match p {
+        Predicate::NullTest { operand, negated: true, row_width: None } => column(operand),
+        Predicate::Compare { left, .. } if super::simple::restriction(p) => column(left),
+        _ => None,
+    }
 }
 
 pub(super) fn simplify<C: Catalog>(catalog: C, q: &mut Query<'_>) -> Result<(), C::Error> {
@@ -74,7 +84,18 @@ pub(super) fn simplify<C: Catalog>(catalog: C, q: &mut Query<'_>) -> Result<(), 
     {
         return Ok(());
     }
-    let unique = |ids: &[u64]| catalog.grouping_key(table.id, table.only, ids);
+    let unique = |ids: &[u64]| -> Result<_, C::Error> {
+        let key = catalog.grouping_key(table.id, table.only, ids)?;
+        if key.is_some() || q.filter.is_empty() {
+            return Ok(key);
+        }
+        let proven: Vec<_> = q.filter.iter().filter_map(required)
+            .filter(|id| ids.contains(id)).collect();
+        if !proven.is_empty() && catalog.strict_join_key(table.id, table.only, &proven)? {
+            return Ok(Some(proven));
+        }
+        Ok(None)
+    };
     let output: Vec<_> = q
         .projection
         .iter()
