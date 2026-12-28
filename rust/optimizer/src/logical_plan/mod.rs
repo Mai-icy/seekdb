@@ -307,6 +307,7 @@ fn optimize_block(mut query: Query<'_>, lateral: bool) -> Result<LogicalPlan<'_>
     }
     let input = Box::new(root);
     let columns = query.projection;
+    let semantics = crate::logical_optimizer::BlockSemantics::new(join_scope, &columns, &query.order);
     let mut root = if query.grouping.is_some() || !query.having.is_empty()
         || columns
             .iter()
@@ -314,7 +315,7 @@ fn optimize_block(mut query: Query<'_>, lateral: bool) -> Result<LogicalPlan<'_>
     {
         LogicalPlan::Aggregate {
             input,
-            has_hidden_order: has_hidden_order(&columns, &query.order),
+            semantics,
             having: query.having,
             sets: query.grouping.as_mut().map(|g| std::mem::take(&mut g.sets)).unwrap_or_default(),
             keys: query.grouping.map(|g| g.keys).unwrap_or_default(),
@@ -336,7 +337,7 @@ fn optimize_block(mut query: Query<'_>, lateral: bool) -> Result<LogicalPlan<'_>
                 .iter()
                 .any(|p| p.expression.contains_set_returning_call());
         let final_outputs = final_outputs(&columns, &query.order, distinct && !after_selection);
-        LogicalPlan::Project { join_scope, input, final_outputs, columns }
+        LogicalPlan::Project { semantics, input, final_outputs, columns }
     };
     if distinct {
         root = LogicalPlan::Distinct {
@@ -444,12 +445,6 @@ pub fn key_output(columns: &[query::TargetEntry<'_>], expression: &Expr) -> Opti
         _ if expression.is_immutable() => columns.iter().position(|column| column.expression == *expression),
         _ => None,
     }
-}
-
-/// Hidden sort targets are evaluated by the physical projection but are
-/// absent from the visible columns inspected by local rewrites.
-pub(crate) fn has_hidden_order(columns: &[query::TargetEntry<'_>], order: &[query::SortKey]) -> bool {
-    order.iter().any(|key| key_output(columns, &key.expression).is_none())
 }
 
 /// Mark whole expression trees for the final projection. Unordered LIMIT is

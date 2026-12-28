@@ -23,7 +23,7 @@ use sql_types::postgres::builtins::procedure::*;
 pub struct PushDownHaving;
 
 // Avoid suppressing evaluation of arbitrary aggregate arguments or calls.
-fn safe(expr: &Expr) -> bool {
+pub(super) fn safe(expr: &Expr) -> bool {
     match expr {
         Expr::Column(_) | Expr::SignedInteger { .. } => true,
         Expr::Aggregate(a) => {
@@ -73,10 +73,8 @@ fn simple(p: &Predicate) -> bool {
 
 impl PlanRule for PushDownHaving {
     fn rewrite(&self, node: &mut LogicalPlan<'_>) -> Result<(), Unsupported> {
-        // A hidden sort aggregate may raise or have side effects on rows
-        // excluded by HAVING. Only move predicates with all targets visible.
         let LogicalPlan::Aggregate {
-            has_hidden_order: false,
+            semantics,
             input,
             sets,
             having,
@@ -87,6 +85,7 @@ impl PlanRule for PushDownHaving {
             return Ok(());
         };
         if having.is_empty()
+            || !semantics.safe_hidden_targets
             || keys.is_empty()
             || !sets.is_empty()
             || !having.iter().all(simple)
@@ -100,7 +99,12 @@ impl PlanRule for PushDownHaving {
             }
             n => n,
         };
-        if !plain_scan(scan, 0) {
+        // Filtering above an ordinary join still sees the original rows.
+        // The following rules decide which inputs may consume the filter.
+        if !plain_scan(scan, 0)
+            && !matches!(scan, LogicalPlan::Join { lock: None, on_probes, .. }
+            if on_probes.is_empty() && matches!(semantics.joins, crate::JoinScope::Explicit(_)))
+        {
             return Ok(());
         }
         let Some(group) = keys

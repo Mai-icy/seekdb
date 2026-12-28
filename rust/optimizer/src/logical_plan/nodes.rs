@@ -168,15 +168,14 @@ pub enum LogicalPlan<'sql> {
         predicates: Vec<Predicate>,
     },
     Project {
-        join_scope: JoinScope,
+        semantics: crate::logical_optimizer::BlockSemantics,
         final_outputs: Vec<usize>,
         input: Box<Self>,
         columns: Vec<TargetEntry<'sql>>,
     },
     Aggregate {
         input: Box<Self>,
-        /// The parent ORDER BY needs expressions outside the visible targets.
-        has_hidden_order: bool,
+        semantics: crate::logical_optimizer::BlockSemantics,
         sets: Vec<Vec<usize>>,
         having: Vec<Predicate>,
         keys: Vec<SortKey>,

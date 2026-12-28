@@ -48,7 +48,7 @@ pub(super) fn simplify<C: Catalog>(catalog: C, q: &mut Query<'_>) -> Result<(), 
         || (q.limit.is_some() && q.order.is_empty())
         || q.options.distinct_on != 0
         // Preserve the planner's rejection of unprojected DISTINCT sort keys.
-        || (q.options.distinct && crate::logical_plan::has_hidden_order(&q.projection, &q.order))
+        || (q.options.distinct && crate::logical_optimizer::hidden_targets(&q.projection, &q.order).next().is_some())
         || q.set.is_some()
         || q.locks_rows()
         || !q.hints.items.is_empty()

@@ -14,6 +14,7 @@
 
 //! Structural and predicate rewrites over bound plans.
 
+mod block;
 mod bounds;
 mod conjunction;
 mod disjunction;
@@ -25,6 +26,8 @@ mod push_down;
 mod rules;
 mod tree;
 
+pub use block::BlockSemantics;
+pub(crate) use block::hidden_targets;
 pub(crate) use bounds::incompatible;
 pub use conjunction::SimplifyConjunctions;
 pub use disjunction::FactorDisjunctions;
