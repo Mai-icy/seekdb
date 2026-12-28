@@ -14,12 +14,14 @@
 
 //! Structural and predicate rewrites over bound plans.
 
+mod conjunction;
 mod disjunction;
 mod predicate;
 mod push_down;
 mod rules;
 mod tree;
 
+pub use conjunction::SimplifyConjunctions;
 pub use disjunction::FactorDisjunctions;
 pub use predicate::{Phase, Pipeline, PredicateRule};
 pub use push_down::PredicatePushDown;
@@ -39,7 +41,12 @@ impl Optimizer {
     pub fn new(fold: &'static FoldIntegerKeys) -> Self {
         Self {
             predicates: Pipeline::new(vec![fold]),
-            plan_rules: vec![&FactorDisjunctions, &PredicatePushDown, &PruneRanges],
+            plan_rules: vec![
+                &FactorDisjunctions,
+                &PredicatePushDown,
+                &SimplifyConjunctions,
+                &PruneRanges,
+            ],
         }
     }
 
