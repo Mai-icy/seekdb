@@ -1,0 +1,127 @@
+// Copyright (c) 2026 OceanBase.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! Simplify grouping, distinctness and ordering using the same catalog proof.
+//! A nullable UNIQUE index normally admits multiple NULLs, so a strict join
+//! key alone cannot prove that a group or a sort prefix is unique.
+
+use super::Catalog;
+use query::{ColumnRef, Expr, Query, RangeTableEntry, SortKey, TargetEntry};
+use sql_types::query::SortComparison;
+
+fn column(expr: &Expr) -> Option<u64> {
+    let Expr::Column(ColumnRef::Column(v)) = expr else {
+        return None;
+    };
+    (v.relation.0 == 0).then_some(v.catalog_id()?.0)
+}
+
+fn columns(keys: &[SortKey], output: &[TargetEntry<'_>]) -> Option<Vec<u64>> {
+    keys.iter()
+        .map(|key| {
+            if key.comparison != SortComparison::Default {
+                return None;
+            }
+            column(match &key.expression {
+                Expr::OutputRef { index, .. } => &output.get(index.0)?.expression,
+                expr => expr,
+            })
+        })
+        .collect()
+}
+
+pub(super) fn simplify<C: Catalog>(catalog: C, q: &mut Query<'_>) -> Result<(), C::Error> {
+    if !(q.options.distinct || q.grouping.is_some() || q.order.len() > 1)
+        // Without ORDER BY, the duplicate/grouping operator may be
+        // the only request for an ordered index path with early stop.
+        || (q.limit.is_some() && q.order.is_empty())
+        || q.options.distinct_on != 0
+        || q.set.is_some()
+        || q.locks_rows()
+        || !q.hints.items.is_empty()
+        || !q.subqueries.is_empty()
+        || !q.common_tables.is_empty()
+        || !q.named_window_columns.is_empty()
+        || !q.having.is_empty()
+    {
+        return Ok(());
+    }
+    let [RangeTableEntry::Table(table)] = q.relations.as_slice() else {
+        return Ok(());
+    };
+    if table.sampling.is_some()
+        || table.snapshot.is_some()
+        || table.index_hints.is_some()
+        || table.partitions.is_some()
+        || table.returning_image
+        || !q
+            .projection
+            .iter()
+            .all(|p| matches!(p.expression, Expr::Column(_) | Expr::Aggregate(_)))
+    {
+        return Ok(());
+    }
+    let unique = |ids: &[u64]| catalog.grouping_key(table.id, table.only, ids);
+    let output: Vec<_> = q
+        .projection
+        .iter()
+        .filter_map(|p| column(&p.expression))
+        .collect();
+    let plain = output.len() == q.projection.len();
+    if let Some(group) = &q.grouping {
+        if group.keys.is_empty()
+            || group.rollup
+            || !group.sets.is_empty()
+            || group.explicit_direction
+        {
+            return Ok(());
+        }
+        let Some(keys) = columns(&group.keys, &q.projection) else {
+            return Ok(());
+        };
+        // A complete grouping key appears once, including the NULL group.
+        if q.options.distinct && keys.iter().all(|id| output.contains(id)) {
+            q.options.distinct = false;
+        }
+        if !plain || columns(&q.order, &q.projection).is_none() || unique(&keys)?.is_none() {
+            return Ok(());
+        }
+        q.grouping = None;
+    }
+    if !plain {
+        return Ok(());
+    }
+    if q.options.distinct && unique(&output)?.is_some() {
+        q.options.distinct = false;
+    }
+    // Once a prefix is unique, later keys never break ties, even for WITH TIES.
+    if q.options.distinct || q.order.len() < 2 {
+        return Ok(());
+    }
+    let Some(ids) = columns(&q.order, &q.projection) else {
+        return Ok(());
+    };
+    if let Some(key) = unique(&ids[..ids.len() - 1])? {
+        let mut last = 0;
+        for part in key {
+            let Some(i) = ids.iter().position(|id| *id == part) else {
+                return Ok(());
+            };
+            last = last.max(i);
+        }
+        q.order.truncate(last + 1);
+        q.options.requested_order = q.options.requested_order.min(q.order.len());
+    }
+    Ok(())
+}

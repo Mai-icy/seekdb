@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Drop unused, at-most-one LEFT JOIN inputs before join reassociation.
+//! Drop unused LEFT JOIN inputs whose multiplicity cannot affect the result.
 //! Work from the root down so the removed ON clause no longer makes a
 //! column of its predecessor live. Renumber remaining variables after interior removal.
 use super::Catalog;
@@ -298,6 +298,16 @@ pub(super) fn suffix<'s, C: Catalog>(
     }
     // Earlier comma-separated inputs cannot refer to a later range.
     // Remove a suffix from the final tree without renumbering them.
+    // A plain DISTINCT sees the same set of left rows even when an
+    // unused right input contributes multiple matches. Don't change the
+    // number of evaluations of volatile filters or set-returning targets.
+    let set_semantics = !has_write_target && q.options.distinct && q.options.distinct_on == 0
+        && q.subqueries.is_empty() && q.hints.items.is_empty()
+        && q.projection.iter().all(|c| matches!(c.expression, Expr::Column(ColumnRef::Column(_))))
+        && q.filter.iter().all(Predicate::is_immutable)
+        && q.order.iter().all(|k| matches!(k.expression, Expr::Column(_) | Expr::OutputRef { .. }))
+        && q.relations.iter().all(|r| matches!(r, RangeTableEntry::Table(t)
+            if t.snapshot.is_none() && t.partitions.is_none() && !t.returning_image));
     let last = q.sources.roots.len() - 1;
     while let Some(Source::Join {
         kind: JoinKind::Left,
@@ -309,7 +319,15 @@ pub(super) fn suffix<'s, C: Catalog>(
     {
         let mut end = q.relations.len();
         let mut removed = vec![q.sources.roots[last]];
-        if !unique(resolver, q, *right, conditions, &mut removed, &mut end)? || needed > end {
+        if needed >= end {
+            break;
+        }
+        if set_semantics && matches!(q.sources.get(*right), Some(Source::Table(i)) if i.0 + 1 == end)
+            && conditions.iter().all(crate::logical_optimizer::join_key)
+        {
+            removed.push(*right);
+            end -= 1;
+        } else if !unique(resolver, q, *right, conditions, &mut removed, &mut end)? || needed > end {
             break;
         }
         q.sources.roots[last] = *left;

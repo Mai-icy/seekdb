@@ -19,6 +19,7 @@ mod associate;
 mod constant;
 mod full;
 mod inline;
+mod keys;
 mod normalize;
 mod prune;
 mod scalar_source;
@@ -43,6 +44,10 @@ pub trait Catalog: Copy {
     fn security_barrier(self, view: Oid) -> Result<bool, Self::Error>;
     fn count_star_equivalent(self) -> Result<bool, Self::Error>;
     fn strict_join_key(self, table: Oid, only: bool, columns: &[u64]) -> Result<bool, Self::Error>;
+    /// A key that is unique even under GROUP BY's NULL equality.
+    fn grouping_key(self, _: Oid, _: bool, _: &[u64]) -> Result<Option<Vec<u64>>, Self::Error> {
+        Ok(None)
+    }
     fn self_join_key(
         self,
         table: Oid,
@@ -84,6 +89,9 @@ pub fn prepare<'sql, C: Catalog>(
     let retained = crate::prune_scalar_outputs(query, &mut discarded);
     crate::collapse_from(query, from_limit);
     prune::suffix(catalog, query, &mut discarded, write_target)?;
+    if !write_target {
+        keys::simplify(catalog, query)?;
+    }
     if query.relations.len() <= join_limit {
         associate::left_inputs(query);
     }
