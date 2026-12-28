@@ -14,7 +14,7 @@
 
 //! Plan compound queries after binding and view expansion.
 use super::{constant_value, ColumnRef, Expr};
-use super::Catalog;
+use super::{simple, Catalog};
 use query::{ColumnIdentity, Predicate, Query, RangeTableEntry, SetInput};
 use sql_types::query::SetOperator;
 
@@ -128,13 +128,26 @@ fn push_filters(q: &mut Query<'_>) {
         return;
     }
     let Some(set) = &mut child.set else { return };
-    if !matches!(set.operator, SetOperator::Union | SetOperator::UnionAll) {
-        return;
-    }
+    let binary = match set.operator {
+        SetOperator::Union | SetOperator::UnionAll => false,
+        SetOperator::Intersect | SetOperator::IntersectAll
+        | SetOperator::Except | SetOperator::ExceptAll => true,
+        SetOperator::None => return,
+    };
     let SetInput::Compound(branches) = &mut set.input else {
         return;
     };
     if branches.is_empty() || !branches.iter().all(|b| safe_projection(&b.query)) {
+        return;
+    }
+    // Selection commutes with min and truncated subtraction of row
+    // multiplicities. Both inputs must compare the same uncoerced values.
+    if binary && (!q.filter.iter().all(simple::restriction)
+        || !child.order.is_empty() || !child.filter.is_empty()
+        || !branches.iter().all(|b| simple::scan(&b.query)
+            && b.query.projection.iter().all(|t| simple::integer(&t.expression))
+            && b.query.filter.iter().all(simple::restriction)))
+    {
         return;
     }
     q.filter.retain(|predicate| {
@@ -156,6 +169,10 @@ fn push_filters(q: &mut Query<'_>) {
                         }
                         _ => None,
                     };
+                    if binary && replacement.is_none_or(|item|
+                        item.expression.try_return_type() != Some(&var.column_type.sql_type)) {
+                        valid = false;
+                    }
                     // A UNION or a distinct branch may already have discarded
                     // equal rows whose binary images differ.
                     if var.column_type.sql_type.is_composite()
@@ -285,11 +302,9 @@ fn safe_projection(q: &Query<'_>) -> bool {
 // on ordinary integer projections, where coercions cannot split a group.
 // In particular, an arm with OFFSET or LIMIT must see its original rows.
 fn omit_distinct(input: &mut Query<'_>) {
-    use sql_types::Oid;
-    if input.options.distinct && safe_projection(input) && input.projection.iter().all(|p| {
-        matches!(&p.expression, Expr::Column(ColumnRef::Column(v))
-            if matches!(v.column_type.sql_type.builtin(), Some(Oid::INT2 | Oid::INT4 | Oid::INT8)))
-    }) {
+    if input.options.distinct && safe_projection(input)
+        && input.projection.iter().all(|p| simple::integer(&p.expression))
+    {
         input.options.distinct = false;
     }
 }

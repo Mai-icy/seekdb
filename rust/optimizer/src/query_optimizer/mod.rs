@@ -25,6 +25,7 @@ mod prune;
 mod scalar_source;
 mod self_join;
 mod set_inputs;
+mod simple;
 mod values_array;
 mod view;
 

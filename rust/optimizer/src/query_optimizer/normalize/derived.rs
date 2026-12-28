@@ -34,6 +34,9 @@ fn changes_type(expr: &Expr) -> bool {
 fn substitute(child: &Query<'_>, filter: &Predicate) -> Option<Predicate> {
     match filter {
         Predicate::Truth(e) if safe(e) => {}
+        Predicate::NullTest { operand, row_width: None, .. }
+            if super::super::simple::integer(operand) && child.projection.iter()
+                .any(|t| matches!(t.expression, Expr::Window(_))) => {}
         Predicate::Compare {
             left,
             right,
@@ -174,10 +177,18 @@ pub(super) fn push_filters(q: &mut Query<'_>) {
         }
     });
     if windowed {
+        prune_partitions(child);
+    }
+}
+
+// A fixed partition column cannot separate rows. ORDER BY also defines
+// frame endpoints, so leave even constant order expressions unchanged.
+pub(super) fn prune_partitions(child: &mut Query<'_>) {
+    if !child.filter.is_empty() && child.grouping.is_none() && child.set.is_none()
+        && child.named_window_columns.is_empty() && child.having.is_empty()
+    {
         for item in &mut child.projection {
             if let Expr::Window(window) = &mut item.expression {
-                // Preserve ORDER BY even for a fixed key. RANGE offsets
-                // use its value when computing the frame endpoints.
                 window
                     .specification
                     .partition
