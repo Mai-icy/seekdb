@@ -14,7 +14,7 @@
 
 //! Integer constraints shared by statement pruning and predicate placement.
 
-use super::predicate::{column, comparison, join_key};
+use super::predicate::{column, comparison, join_key, IntegerComparison};
 use query::{Comparison, ComparisonType, Expr, Predicate};
 use sql_types::Oid;
 
@@ -24,7 +24,7 @@ struct Class<'a> {
     members: Vec<(Key, &'a Expr)>,
     lower: i128,
     upper: i128,
-    excluded: Vec<i64>,
+    facts: Vec<(IntegerComparison, &'a Predicate)>,
 }
 
 impl<'a> Class<'a> {
@@ -48,14 +48,18 @@ impl<'a> Class<'a> {
             members: vec![(key, expr)],
             lower: -magnitude,
             upper: magnitude - 1,
-            excluded: Vec::new(),
+            facts: Vec::new(),
         });
         Some(classes.len() - 1)
     }
 
     fn empty(&self) -> bool {
         self.lower > self.upper
-            || (self.lower == self.upper && self.excluded.contains(&(self.lower as i64)))
+            || (self.lower == self.upper
+                && self
+                    .facts
+                    .iter()
+                    .any(|(c, _)| c.op == Comparison::Ne && self.lower == i128::from(c.value)))
     }
 }
 
@@ -79,7 +83,7 @@ fn classes<'a>(tests: impl Iterator<Item = &'a Predicate>) -> Option<Vec<Class<'
             return None;
         };
         if let Some(cmp) = comparison(test) {
-            facts.push((left, cmp));
+            facts.push((left, cmp, test));
         } else if join_key(test) && left.sql_type() == right.sql_type() {
             let a = Class::index(&mut groups, left)?;
             let b = Class::index(&mut groups, right)?;
@@ -91,7 +95,7 @@ fn classes<'a>(tests: impl Iterator<Item = &'a Predicate>) -> Option<Vec<Class<'
             return None;
         }
     }
-    for (expr, cmp) in facts {
+    for (expr, cmp, test) in facts {
         let i = Class::index(&mut groups, expr)?;
         let group = &mut groups[i];
         // Widen before converting strict limits to inclusive integer bounds.
@@ -103,13 +107,65 @@ fn classes<'a>(tests: impl Iterator<Item = &'a Predicate>) -> Option<Vec<Class<'
             }
             Gt | Ge => group.lower = group.lower.max(v + i128::from(cmp.op == Gt)),
             Lt | Le => group.upper = group.upper.min(v - i128::from(cmp.op == Lt)),
-            Ne => group.excluded.push(cmp.value),
+            Ne => (),
             NullSafeEq => return None,
         }
+        group.facts.push((cmp, test));
     }
     Some(groups)
 }
 
 pub(crate) fn incompatible<'a>(tests: impl Iterator<Item = &'a Predicate>) -> bool {
     classes(tests).is_some_and(|groups| groups.iter().any(Class::empty))
+}
+
+// Copy only the original bound operator, with a same-type column substituted.
+// Keep the join keys for execution and do not amplify ranges already present
+// on the target (the cost model treats scan predicates as independent).
+pub(super) fn implied<'a>(tests: impl Iterator<Item = &'a Predicate>) -> Vec<Predicate> {
+    use Comparison::*;
+    let mut result = Vec::new();
+    let Some(groups) = classes(tests) else {
+        return result;
+    };
+    for group in groups {
+        if group.members.len() < 2 || group.facts.is_empty() || group.empty() {
+            continue;
+        }
+        let fixed = group.facts.iter().find(|(c, _)| c.op == Eq);
+        let lower = group.facts.iter().find(|(c, _)| {
+            matches!(c.op, Gt | Ge) && i128::from(c.value) + i128::from(c.op == Gt) == group.lower
+        });
+        let upper = group.facts.iter().find(|(c, _)| {
+            matches!(c.op, Lt | Le) && i128::from(c.value) - i128::from(c.op == Lt) == group.upper
+        });
+        for (key, target) in group.members {
+            let has = |ops: &[Comparison]| {
+                group
+                    .facts
+                    .iter()
+                    .any(|(c, _)| c.column == key && ops.contains(&c.op))
+            };
+            let mut copy = |test: &Predicate| {
+                let mut derived = test.clone();
+                if let Predicate::Compare { left, .. } = &mut derived {
+                    *left = target.clone();
+                }
+                result.push(derived);
+            };
+            if let Some((_, test)) = fixed {
+                if !has(&[Eq]) {
+                    copy(test);
+                }
+                continue;
+            }
+            if let Some((_, test)) = lower.filter(|_| !has(&[Gt, Ge])) {
+                copy(test);
+            }
+            if let Some((_, test)) = upper.filter(|_| !has(&[Lt, Le])) {
+                copy(test);
+            }
+        }
+    }
+    result
 }

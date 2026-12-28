@@ -29,6 +29,7 @@ pub use conjunction::SimplifyConjunctions;
 pub use disjunction::FactorDisjunctions;
 pub use order::SimplifyOrder;
 pub use outer::ReduceOuterJoins;
+pub(crate) use predicate::fixed_column;
 pub use predicate::{Phase, Pipeline, PredicateRule};
 pub use push_down::PredicatePushDown;
 pub use rules::{FoldIntegerKeys, PruneRanges};
