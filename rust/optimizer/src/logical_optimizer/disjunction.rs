@@ -46,17 +46,18 @@ fn slot(term: &Expr) -> Option<usize> {
 
 // Validate every arm before changing evaluation order. In particular,
 // immutability alone would still admit division by zero.
-fn safe(test: &Predicate) -> bool {
+pub(super) fn safe(test: &Predicate, width: usize) -> bool {
     let Predicate::Logical {
         operator: LogicalOperator::Or,
         operands,
     } = test
     else {
-        return restriction(test).is_some() || join_key(test);
+        return restriction(test).is_some_and(|i| i < width) || join_key(test);
     };
     (2..=MAX_WIDTH).contains(&operands.len())
         && operands.iter().map(terms).all(|items| {
-            (1..=MAX_WIDTH).contains(&items.len()) && items.iter().all(|t| slot(t).is_some())
+            (1..=MAX_WIDTH).contains(&items.len())
+                && items.iter().all(|t| slot(t).is_some_and(|i| i < width))
         })
 }
 
@@ -68,7 +69,7 @@ impl PlanRule for FactorDisjunctions {
         if !predicates
             .iter()
             .any(|p| matches!(p, Predicate::Logical { .. }))
-            || !predicates.iter().all(safe)
+            || !predicates.iter().all(|p| safe(p, usize::MAX))
         {
             return Ok(());
         }
@@ -120,4 +121,50 @@ fn factor(arms: &mut [Expr], output: &mut Vec<Predicate>) -> bool {
         }
     }
     false
+}
+
+/// Move a whole single-input OR. For a mixed OR each branch must restrict
+/// the target. Keep the original to reject combinations across branches.
+pub(super) fn push(test: Predicate, mut emit: impl FnMut(usize, Predicate)) -> Option<Predicate> {
+    let Predicate::Logical { operands: arms, .. } = &test else {
+        return Some(test);
+    };
+    // Only inputs mentioned by the first arm can occur in every arm.
+    let mut seen = Vec::new();
+    for input in terms(&arms[0]).iter().filter_map(slot) {
+        if seen.contains(&input) {
+            continue;
+        }
+        seen.push(input);
+        let local = |term: &Expr| slot(term) == Some(input);
+        if arms.iter().flat_map(terms).all(local) {
+            emit(input, test);
+            return None;
+        }
+        if !arms.iter().all(|arm| terms(arm).iter().any(local)) {
+            continue;
+        }
+        let operands = arms
+            .iter()
+            .map(|arm| {
+                let mut items: Vec<_> = terms(arm).iter().filter(|t| local(t)).cloned().collect();
+                if items.len() == 1 {
+                    items.pop().unwrap()
+                } else {
+                    Expr::Predicate(Box::new(Predicate::Logical {
+                        operator: LogicalOperator::And,
+                        operands: items,
+                    }))
+                }
+            })
+            .collect();
+        emit(
+            input,
+            Predicate::Logical {
+                operator: LogicalOperator::Or,
+                operands,
+            },
+        );
+    }
+    Some(test)
 }

@@ -16,7 +16,7 @@
 //! column identities in the enclosing join scope until physical slot binding.
 
 use super::predicate::{join_key, restriction};
-use super::PlanRule;
+use super::{disjunction, PlanRule};
 use crate::{logical_plan::join::Spine, JoinScope, LogicalPlan, Unsupported};
 
 pub struct PredicatePushDown;
@@ -44,11 +44,7 @@ impl PlanRule for PredicatePushDown {
         };
         // Never move a predicate past a volatile or potentially throwing
         // condition. Validate the entire chain before moving the first term.
-        if !predicates.iter().any(|p| restriction(p).is_some())
-            || !predicates
-                .iter()
-                .all(|p| join_key(p) || restriction(p).is_some_and(|slot| slot < n))
-        {
+        if predicates.iter().all(join_key) || !predicates.iter().all(|p| disjunction::safe(p, n)) {
             return Ok(());
         }
         let Some(mut spine) = Spine::borrow(tree, n) else {
@@ -68,11 +64,7 @@ impl PlanRule for PredicatePushDown {
         {
             return Ok(());
         }
-        for term in std::mem::take(predicates) {
-            let Some(slot) = restriction(&term) else {
-                predicates.push(term);
-                continue;
-            };
+        let mut push = |slot: usize, term| {
             let leaf = &mut *spine.tables[slot];
             if let LogicalPlan::Filter { predicates, .. } = leaf {
                 predicates.push(term);
@@ -81,6 +73,13 @@ impl PlanRule for PredicatePushDown {
                     input: Box::new(std::mem::replace(leaf, LogicalPlan::OneRow)),
                     predicates: vec![term],
                 };
+            }
+        };
+        for term in std::mem::take(predicates) {
+            if let Some(slot) = restriction(&term) {
+                push(slot, term);
+            } else if let Some(residual) = disjunction::push(term, &mut push) {
+                predicates.push(residual);
             }
         }
         if predicates.is_empty() {
