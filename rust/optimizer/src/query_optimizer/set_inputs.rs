@@ -14,7 +14,7 @@
 
 //! Plan compound queries after binding and view expansion.
 use super::{constant_value, ColumnRef, Expr};
-use super::{simple, Catalog};
+use super::{keys, simple, Catalog};
 use query::{ColumnIdentity, Predicate, Query, RangeTableEntry, SetInput};
 use sql_types::query::SetOperator;
 
@@ -137,7 +137,7 @@ fn push_filters(q: &mut Query<'_>) {
     let SetInput::Compound(branches) = &mut set.input else {
         return;
     };
-    if branches.is_empty() || !branches.iter().all(|b| safe_projection(&b.query)) {
+    if branches.is_empty() || !branches.iter().all(|b| b.query.grouping.is_none() && safe_projection(&b.query)) {
         return;
     }
     // Selection commutes with min and truncated subtraction of row
@@ -283,7 +283,6 @@ fn safe_projection(q: &Query<'_>) -> bool {
         && q.limit.is_none()
         && q.lock.is_none()
         && q.options.distinct_on == 0
-        && q.grouping.is_none()
         && q.having.is_empty()
         && q.subqueries.is_empty()
         && q.common_tables.is_empty()
@@ -298,13 +297,17 @@ fn safe_projection(q: &Query<'_>) -> bool {
         })
 }
 
-// A set consumer discards repetitions itself. Only omit a lower DISTINCT
-// on ordinary integer projections, where coercions cannot split a group.
-// In particular, an arm with OFFSET or LIMIT must see its original rows.
-fn omit_distinct(input: &mut Query<'_>) {
-    if input.options.distinct && safe_projection(input)
-        && input.projection.iter().all(|p| simple::integer(&p.expression))
+// The consumer ignores repetitions. Reject limits and grouping sets
+// before removing either form of duplicate elimination.
+fn omit_duplicates(input: &mut Query<'_>) {
+    if !(input.options.distinct || input.grouping.is_some())
+        || !input.projection.iter().all(|p| simple::integer(&p.expression))
+        || (input.grouping.is_some() && !keys::only_groups(input))
     {
+        return;
+    }
+    if safe_projection(input) {
+        input.grouping = None;
         input.options.distinct = false;
     }
 }
@@ -378,15 +381,16 @@ pub(super) fn plan<C: Catalog>(
     q: &mut query::Query<'_>,
 ) -> Result<(), C::Error> {
     push_filters(q);
-    if q.options.distinct && q.options.distinct_on == 0 && q.set.is_none()
-        && q.grouping.is_none() && q.having.is_empty() && q.filter.is_empty()
-        && q.subqueries.is_empty() && q.order.is_empty() && !q.locks_rows()
-        && q.projection.iter().all(|p| matches!(p.expression, Expr::Column(ColumnRef::Column(_))))
+    if matches!(q.relations.as_slice(), [RangeTableEntry::Derived { .. }])
+        && q.set.is_none() && q.having.is_empty() && q.filter.is_empty()
+        && q.subqueries.is_empty() && q.limit.is_none() && !q.locks_rows()
+        && q.order.iter().all(|k| matches!(k.expression, Expr::Column(_) | Expr::OutputRef { .. }))
+        && keys::ignores_duplicates(q)
     {
         if let [RangeTableEntry::Derived { query, lateral: false, snapshot: None, .. }] =
             q.relations.as_mut_slice()
         {
-            omit_distinct(query);
+            omit_duplicates(query);
         }
     }
     for entry in &mut q.relations {
@@ -407,7 +411,7 @@ pub(super) fn plan<C: Catalog>(
     use query::SetBranchExecution::{Empty, Pruned, Read};
     for branch in branches.iter_mut() {
         if matches!(set.operator, SetOperator::Union | SetOperator::Intersect | SetOperator::Except) {
-            omit_distinct(&mut branch.query);
+            omit_duplicates(&mut branch.query);
         }
         plan(resolver, &mut branch.query)?;
         branch.execution = if !empty_set_input(&branch.query) {

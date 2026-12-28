@@ -186,3 +186,14 @@ pub(super) fn ignores_duplicates(q: &Query<'_>) -> bool {
         _ => false,
     }) && !q.projection.is_empty()
 }
+
+// A simple GROUP BY that exposes only its keys just removes duplicates.
+// Check every key as well as every output before dropping the grouping.
+pub(super) fn only_groups(q: &Query<'_>) -> bool {
+    let Some(group) = &q.grouping else { return false };
+    !group.rollup && group.sets.is_empty() && !group.explicit_direction
+        && !group.keys.is_empty()
+        && columns(&group.keys, &q.projection).is_some_and(|keys| {
+            q.projection.iter().all(|p| column(&p.expression).is_some_and(|id| keys.contains(&id)))
+        })
+}
