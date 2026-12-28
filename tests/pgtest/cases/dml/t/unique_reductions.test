@@ -25,3 +25,15 @@ SELECT DISTINCT a FROM pair ORDER BY a;
 EXPLAIN (COSTS OFF) SELECT DISTINCT b,a,c FROM pair;
 SELECT a,b,c FROM pair ORDER BY a,c,b;
 ROLLBACK;
+
+-- Preserve DISTINCT validation before a hidden ORDER BY can run.
+CREATE TEMP TABLE ordered_keys(id int PRIMARY KEY, k int);
+INSERT INTO ordered_keys VALUES (1,3),(2,1),(3,2);
+CREATE TEMP SEQUENCE sort_seq START 10;
+--error 0A000
+SELECT DISTINCT id FROM ordered_keys ORDER BY nextval('sort_seq');
+--error 0A000
+SELECT DISTINCT id FROM ordered_keys GROUP BY id ORDER BY k;
+SELECT nextval('sort_seq') AS untouched;
+SELECT DISTINCT id AS key_id FROM ordered_keys ORDER BY key_id DESC;
+SELECT DISTINCT id FROM ordered_keys GROUP BY id ORDER BY 1;

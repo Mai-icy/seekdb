@@ -17,3 +17,14 @@ SELECT count(DISTINCT id),count(DISTINCT k),count(DISTINCT v) FROM gr;
 SELECT v,count(DISTINCT k) FROM gr GROUP BY v ORDER BY v;
 SELECT count(DISTINCT a.id) FROM gr a JOIN gr b ON a.v=b.v;
 ROLLBACK;
+
+-- A hidden sort aggregate consumes every input row before HAVING.
+CREATE TEMP TABLE ordered_groups(k int);
+INSERT INTO ordered_groups VALUES (1),(2),(3);
+CREATE TEMP SEQUENCE group_seq START 10;
+SELECT k,count(*) FROM ordered_groups GROUP BY k HAVING k=3
+    ORDER BY sum(nextval('group_seq'));
+SELECT nextval('group_seq') AS after_groups;
+--error 22012
+SELECT k,count(*) FROM ordered_groups GROUP BY k HAVING k>1
+    ORDER BY sum(1/(k-1));

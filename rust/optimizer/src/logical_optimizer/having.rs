@@ -73,7 +73,10 @@ fn simple(p: &Predicate) -> bool {
 
 impl PlanRule for PushDownHaving {
     fn rewrite(&self, node: &mut LogicalPlan<'_>) -> Result<(), Unsupported> {
+        // A hidden sort aggregate may raise or have side effects on rows
+        // excluded by HAVING. Only move predicates with all targets visible.
         let LogicalPlan::Aggregate {
+            has_hidden_order: false,
             input,
             sets,
             having,

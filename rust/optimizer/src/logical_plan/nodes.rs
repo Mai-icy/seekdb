@@ -175,6 +175,8 @@ pub enum LogicalPlan<'sql> {
     },
     Aggregate {
         input: Box<Self>,
+        /// The parent ORDER BY needs expressions outside the visible targets.
+        has_hidden_order: bool,
         sets: Vec<Vec<usize>>,
         having: Vec<Predicate>,
         keys: Vec<SortKey>,
