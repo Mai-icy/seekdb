@@ -17,6 +17,7 @@
 mod bounds;
 mod conjunction;
 mod disjunction;
+mod having;
 mod order;
 mod outer;
 mod predicate;
@@ -27,6 +28,7 @@ mod tree;
 pub(crate) use bounds::incompatible;
 pub use conjunction::SimplifyConjunctions;
 pub use disjunction::FactorDisjunctions;
+pub use having::PushDownHaving;
 pub use order::SimplifyOrder;
 pub use outer::ReduceOuterJoins;
 pub(crate) use predicate::{fixed_column, join_key};
@@ -49,6 +51,7 @@ impl Optimizer {
         Self {
             predicates: Pipeline::new(vec![fold]),
             plan_rules: vec![
+                &PushDownHaving,
                 &FactorDisjunctions,
                 &ReduceOuterJoins,
                 &PredicatePushDown,
