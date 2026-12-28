@@ -281,6 +281,19 @@ fn safe_projection(q: &Query<'_>) -> bool {
         })
 }
 
+// A set consumer discards repetitions itself. Only omit a lower DISTINCT
+// on ordinary integer projections, where coercions cannot split a group.
+// In particular, an arm with OFFSET or LIMIT must see its original rows.
+fn omit_distinct(input: &mut Query<'_>) {
+    use sql_types::Oid;
+    if input.options.distinct && safe_projection(input) && input.projection.iter().all(|p| {
+        matches!(&p.expression, Expr::Column(ColumnRef::Column(v))
+            if matches!(v.column_type.sql_type.builtin(), Some(Oid::INT2 | Oid::INT4 | Oid::INT8)))
+    }) {
+        input.options.distinct = false;
+    }
+}
+
 // For a plain column, ANALYZE gives a group estimate directly. Do not
 // extrapolate through predicates, sampling or row-count restrictions.
 fn projected_groups<C: Catalog>(
@@ -350,6 +363,17 @@ pub(super) fn plan<C: Catalog>(
     q: &mut query::Query<'_>,
 ) -> Result<(), C::Error> {
     push_filters(q);
+    if q.options.distinct && q.options.distinct_on == 0 && q.set.is_none()
+        && q.grouping.is_none() && q.having.is_empty() && q.filter.is_empty()
+        && q.subqueries.is_empty() && q.order.is_empty() && !q.locks_rows()
+        && q.projection.iter().all(|p| matches!(p.expression, Expr::Column(ColumnRef::Column(_))))
+    {
+        if let [RangeTableEntry::Derived { query, lateral: false, snapshot: None, .. }] =
+            q.relations.as_mut_slice()
+        {
+            omit_distinct(query);
+        }
+    }
     for entry in &mut q.relations {
         if let query::RangeTableEntry::Derived { query, .. } = entry {
             plan(resolver, query)?;
@@ -367,6 +391,9 @@ pub(super) fn plan<C: Catalog>(
     };
     use query::SetBranchExecution::{Empty, Pruned, Read};
     for branch in branches.iter_mut() {
+        if matches!(set.operator, SetOperator::Union | SetOperator::Intersect | SetOperator::Except) {
+            omit_distinct(&mut branch.query);
+        }
         plan(resolver, &mut branch.query)?;
         branch.execution = if !empty_set_input(&branch.query) {
             Read
