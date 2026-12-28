@@ -36,6 +36,9 @@ impl optimizer::query_optimizer::Catalog for QueryCatalog<'_, '_> {
                 && input.final_function == star.final_function,
         )
     }
+    fn repeatable_scan(self, table: Oid, only: bool) -> error::Result<bool> {
+        Ok(self.0.repeatable_scan(table, only)?)
+    }
     fn strict_join_key(self, table: Oid, only: bool, columns: &[u64]) -> error::Result<bool> {
         Ok(self.0.strict_join_key(table, only, columns)?)
     }

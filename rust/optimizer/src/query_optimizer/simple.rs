@@ -48,3 +48,20 @@ pub(super) fn scan(q: &Query<'_>) -> bool {
             if t.index_hints.is_none() && t.snapshot.is_none() && t.partitions.is_none()
             && t.sampling.is_none() && !t.returning_image)
 }
+
+pub(super) fn plain(q: &Query<'_>) -> bool {
+    !q.options.distinct
+        && !q.options.row_presence
+        && !q.options.straight_join
+        && !q.options.calc_found_rows
+        && q.hints.items.is_empty()
+        && q.warnings.is_empty()
+        && q.grouping.is_none()
+        && q.having.is_empty()
+        && q.order.is_empty()
+        && q.limit.is_none()
+        && q.set.is_none()
+        && !q.locks_rows()
+        && q.common_tables.is_empty()
+        && q.named_window_columns.is_empty()
+}

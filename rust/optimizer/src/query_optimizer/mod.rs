@@ -26,6 +26,7 @@ mod scalar_source;
 mod self_join;
 mod set_inputs;
 mod simple;
+mod subquery;
 mod values_array;
 mod view;
 
@@ -44,6 +45,7 @@ pub trait Catalog: Copy {
     type Error: From<UnsupportedFullJoin>;
     fn security_barrier(self, view: Oid) -> Result<bool, Self::Error>;
     fn count_star_equivalent(self) -> Result<bool, Self::Error>;
+    fn repeatable_scan(self, _: Oid, _: bool) -> Result<bool, Self::Error> { Ok(false) }
     fn strict_join_key(self, table: Oid, only: bool, columns: &[u64]) -> Result<bool, Self::Error>;
     /// A key that is unique even under GROUP BY's NULL equality.
     fn grouping_key(self, _: Oid, _: bool, _: &[u64]) -> Result<Option<Vec<u64>>, Self::Error> {
@@ -92,6 +94,9 @@ pub fn prepare<'sql, C: Catalog>(
     prune::suffix(catalog, query, &mut discarded, write_target)?;
     if !write_target {
         keys::simplify(catalog, query)?;
+        subquery::coalesce(catalog, query, &mut discarded)?;
+        subquery::pull_up(catalog, query)?;
+        debug_assert!(query.has_valid_conditions());
     }
     if query.relations.len() <= join_limit {
         associate::left_inputs(query);
