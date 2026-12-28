@@ -16,6 +16,7 @@
 
 mod conjunction;
 mod disjunction;
+mod order;
 mod predicate;
 mod push_down;
 mod rules;
@@ -23,6 +24,7 @@ mod tree;
 
 pub use conjunction::SimplifyConjunctions;
 pub use disjunction::FactorDisjunctions;
+pub use order::SimplifyOrder;
 pub use predicate::{Phase, Pipeline, PredicateRule};
 pub use push_down::PredicatePushDown;
 pub use rules::{FoldIntegerKeys, PruneRanges};
@@ -46,6 +48,7 @@ impl Optimizer {
                 &PredicatePushDown,
                 &SimplifyConjunctions,
                 &PruneRanges,
+                &SimplifyOrder,
             ],
         }
     }
