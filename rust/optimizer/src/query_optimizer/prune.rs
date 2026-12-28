@@ -261,10 +261,18 @@ pub(super) fn suffix<'s, C: Catalog>(
         RangeTableEntry::Derived {query, lateral:false, snapshot:None, joined:false, hybrid_search:false,..}
             if simple(query))
     };
+    let set_semantics = !has_write_target && super::keys::ignores_duplicates(q)
+        && q.subqueries.is_empty() && q.hints.items.is_empty()
+        && q.filter.iter().all(Predicate::is_immutable)
+        && q.order.iter().all(|k| matches!(k.expression, Expr::Column(_) | Expr::OutputRef { .. }))
+        && q.relations.iter().all(|r| matches!(r, RangeTableEntry::Table(t)
+            if t.snapshot.is_none() && t.partitions.is_none() && !t.returning_image));
     if !(2..=128).contains(&q.relations.len())
         || q.sources.roots.is_empty()
         || q.locks_rows()
-        || q.grouping.is_some()
+        // Interior removal must also renumber group keys. Restrict grouped
+        // pruning to a single trailing input, with no sibling references.
+        || (q.grouping.is_some() && (!set_semantics || q.relations.len() != 2))
         || !q.having.is_empty()
         || !q.common_tables.is_empty()
         || !q.named_window_columns.is_empty()
@@ -290,7 +298,7 @@ pub(super) fn suffix<'s, C: Catalog>(
             require(&p.expression, &mut needed);
         }
     }
-    for key in &q.order {
+    for key in q.order.iter().chain(q.grouping.iter().flat_map(|g| &g.keys)) {
         require(&key.expression, &mut needed);
     }
     for p in &q.filter {
@@ -298,16 +306,6 @@ pub(super) fn suffix<'s, C: Catalog>(
     }
     // Earlier comma-separated inputs cannot refer to a later range.
     // Remove a suffix from the final tree without renumbering them.
-    // A plain DISTINCT sees the same set of left rows even when an
-    // unused right input contributes multiple matches. Don't change the
-    // number of evaluations of volatile filters or set-returning targets.
-    let set_semantics = !has_write_target && q.options.distinct && q.options.distinct_on == 0
-        && q.subqueries.is_empty() && q.hints.items.is_empty()
-        && q.projection.iter().all(|c| matches!(c.expression, Expr::Column(ColumnRef::Column(_))))
-        && q.filter.iter().all(Predicate::is_immutable)
-        && q.order.iter().all(|k| matches!(k.expression, Expr::Column(_) | Expr::OutputRef { .. }))
-        && q.relations.iter().all(|r| matches!(r, RangeTableEntry::Table(t)
-            if t.snapshot.is_none() && t.partitions.is_none() && !t.returning_image));
     let last = q.sources.roots.len() - 1;
     while let Some(Source::Join {
         kind: JoinKind::Left,

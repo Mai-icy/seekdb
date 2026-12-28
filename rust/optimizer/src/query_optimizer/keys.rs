@@ -127,3 +127,41 @@ pub(super) fn simplify<C: Catalog>(catalog: C, q: &mut Query<'_>) -> Result<(), 
     }
     Ok(())
 }
+
+// A LEFT JOIN can multiply a preserved row but cannot remove one.
+// A grouped key, an extremum or COUNT(DISTINCT x) ignores these copies.
+pub(super) fn ignores_duplicates(q: &Query<'_>) -> bool {
+    use sql_types::postgres::builtins::procedure::*;
+    if q.options.distinct_on != 0 {
+        return false;
+    }
+    let grouped = q.grouping.is_some();
+    if let Some(g) = &q.grouping {
+        if g.rollup
+            || g.keys.is_empty()
+            || !g.sets.is_empty()
+            || g.explicit_direction
+            || !g
+                .keys
+                .iter()
+                .all(|k| matches!(k.expression, Expr::Column(_) | Expr::OutputRef { .. }))
+        {
+            return false;
+        }
+    }
+    q.projection.iter().all(|target| match &target.expression {
+        Expr::Column(ColumnRef::Column(_)) => grouped || q.options.distinct,
+        Expr::Aggregate(a)
+            if a.filter.is_none() && a.order.is_empty() && a.ordered_alias.is_none() =>
+        {
+            matches!(a.arguments.as_slice(), [arg] if super::simple::integer(arg))
+                && a.function.is_some_and(|f| {
+                    matches!(
+                        f.oid,
+                        MIN_INT2 | MIN_INT4 | MIN_INT8 | MAX_INT2 | MAX_INT4 | MAX_INT8
+                    ) || (f.oid == COUNT_ANY && a.distinct)
+                })
+        }
+        _ => false,
+    }) && !q.projection.is_empty()
+}
