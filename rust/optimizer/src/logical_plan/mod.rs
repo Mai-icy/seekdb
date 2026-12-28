@@ -281,6 +281,7 @@ fn optimize_block(mut query: Query<'_>, lateral: bool) -> Result<LogicalPlan<'_>
         distinct = false;
     }
     order_derived_union(&mut query, &mut root);
+    let semantics = crate::logical_optimizer::BlockSemantics::new(join_scope, &query);
     if !query.filter.is_empty() {
         // An unordered DISTINCT in a derived table need not preserve
         // input order for the outer restriction.
@@ -307,7 +308,6 @@ fn optimize_block(mut query: Query<'_>, lateral: bool) -> Result<LogicalPlan<'_>
     }
     let input = Box::new(root);
     let columns = query.projection;
-    let semantics = crate::logical_optimizer::BlockSemantics::new(join_scope, &columns, &query.order);
     let mut root = if query.grouping.is_some() || !query.having.is_empty()
         || columns
             .iter()

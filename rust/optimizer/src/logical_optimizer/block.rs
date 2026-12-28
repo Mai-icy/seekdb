@@ -25,8 +25,9 @@ pub struct BlockSemantics {
 }
 
 impl BlockSemantics {
-    pub(crate) fn new(joins: JoinScope, columns: &[TargetEntry<'_>], order: &[SortKey]) -> Self {
-        let safe_hidden_targets = hidden_targets(columns, order).all(super::having::safe);
+    pub(crate) fn new(joins: JoinScope, query: &query::Query<'_>) -> Self {
+        let safe_hidden_targets = !query.having.is_empty()
+            && hidden_targets(&query.projection, &query.order).all(super::having::safe);
         Self {
             joins,
             safe_hidden_targets,

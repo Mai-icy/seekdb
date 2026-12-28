@@ -261,15 +261,16 @@ pub(super) fn suffix<'s, C: Catalog>(
         RangeTableEntry::Derived {query, lateral:false, snapshot:None, joined:false, hybrid_search:false,..}
             if simple(query))
     };
+    if !(2..=128).contains(&q.relations.len()) || q.sources.roots.is_empty() {
+        return Ok(());
+    }
     let set_semantics = !has_write_target && super::keys::ignores_duplicates(q)
         && q.subqueries.is_empty() && q.hints.items.is_empty()
         && q.filter.iter().all(Predicate::is_immutable)
         && q.order.iter().all(|k| matches!(k.expression, Expr::Column(_) | Expr::OutputRef { .. }))
         && q.relations.iter().all(|r| matches!(r, RangeTableEntry::Table(t)
             if t.snapshot.is_none() && t.partitions.is_none() && !t.returning_image));
-    if !(2..=128).contains(&q.relations.len())
-        || q.sources.roots.is_empty()
-        || q.locks_rows()
+    if q.locks_rows()
         // Interior removal must also renumber group keys. Restrict grouped
         // pruning to a single trailing input, with no sibling references.
         || (q.grouping.is_some() && (!set_semantics || q.relations.len() != 2))

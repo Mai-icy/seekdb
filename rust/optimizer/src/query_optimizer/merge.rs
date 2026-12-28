@@ -29,8 +29,12 @@ fn equality(test: &Predicate) -> bool {
 }
 
 pub(super) fn apply<C: Catalog>(catalog: C, q: &mut Query<'_>) -> Result<(), C::Error> {
+    let slot = match q.relations.as_slice() {
+        [Entry::Derived { .. }] | [Entry::Derived { .. }, Entry::Table(_)] => 0,
+        [Entry::Table(_), Entry::Derived { .. }] => 1,
+        _ => return Ok(()),
+    };
     if q.filter.is_empty()
-        || q.relations.len() > 2
         || !simple::plain(q)
         || !q.subqueries.is_empty()
         || !q.filter.iter().all(simple::restriction)
@@ -38,11 +42,6 @@ pub(super) fn apply<C: Catalog>(catalog: C, q: &mut Query<'_>) -> Result<(), C::
     {
         return Ok(());
     }
-    let slot = match q.relations.as_slice() {
-        [Entry::Derived { .. }] | [Entry::Derived { .. }, Entry::Table(_)] => 0,
-        [Entry::Table(_), Entry::Derived { .. }] => 1,
-        _ => return Ok(()),
-    };
     let on = match q.sources.single_root() {
         Some(Source::Table(_)) if q.relations.len() == 1 => &[][..],
         Some(Source::Join {

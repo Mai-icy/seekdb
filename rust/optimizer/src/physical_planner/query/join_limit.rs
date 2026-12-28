@@ -16,26 +16,18 @@
 //! produces at least one output, so the first offset + count rows suffice.
 //! Keep the final sort and page for fan-out and join order changes.
 
-use super::{merge_group, LogicalPlan, PlanCatalog, ProjectionSpec};
+use super::{merge_group, shape::int4_key as field, LogicalPlan, PlanCatalog, ProjectionSpec};
 use crate::{logical_plan::join::plain_scan, RowLimit};
 use physical_plan::{
     JoinMethod, JoinOutput, Operator as Node, PrimaryKeySelection, PrimaryScan, ScanAccess,
 };
-use query::{ColumnRef, Comparison, Expr, JoinKind, Predicate};
+use query::{Comparison, Expr, JoinKind, Predicate};
 use sql_types::query::SortComparison;
 
 pub(super) struct Prefix {
     key: u64,
     required: Vec<u64>,
     count: u64,
-}
-
-fn field(e: &Expr) -> Option<(usize, u64)> {
-    let Expr::Column(ColumnRef::Column(v)) = e else {
-        return None;
-    };
-    (v.column_type.sql_type.builtin() == Some(sql_types::Oid::INT4))
-        .then_some((v.relation.0, v.catalog_id()?.0))
 }
 
 impl Prefix {
