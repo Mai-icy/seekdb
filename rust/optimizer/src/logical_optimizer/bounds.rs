@@ -20,6 +20,30 @@ use sql_types::Oid;
 
 type Key = (usize, u64);
 
+impl IntegerComparison {
+    // Widen before converting open endpoints. Exclusions are not intervals.
+    fn interval(&self) -> Option<(i128, i128)> {
+        use Comparison::*;
+        let v = i128::from(self.value);
+        match self.op {
+            Eq => Some((v, v)),
+            Gt | Ge => Some((v + i128::from(self.op == Gt), i128::MAX)),
+            Lt | Le => Some((i128::MIN, v - i128::from(self.op == Lt))),
+            Ne | NullSafeEq => None,
+        }
+    }
+
+    pub(super) fn implies(&self, other: &Self) -> bool {
+        if self.column != other.column {
+            return false;
+        }
+        match (self.interval(), other.interval()) {
+            (Some((lo, hi)), Some((a, b))) => a <= lo && hi <= b,
+            _ => self.op == other.op && self.value == other.value,
+        }
+    }
+}
+
 struct Class<'a> {
     members: Vec<(Key, &'a Expr)>,
     lower: i128,
@@ -98,17 +122,11 @@ fn classes<'a>(tests: impl Iterator<Item = &'a Predicate>) -> Option<Vec<Class<'
     for (expr, cmp, test) in facts {
         let i = Class::index(&mut groups, expr)?;
         let group = &mut groups[i];
-        // Widen before converting strict limits to inclusive integer bounds.
-        let v = i128::from(cmp.value);
-        match cmp.op {
-            Eq => {
-                group.lower = group.lower.max(v);
-                group.upper = group.upper.min(v);
-            }
-            Gt | Ge => group.lower = group.lower.max(v + i128::from(cmp.op == Gt)),
-            Lt | Le => group.upper = group.upper.min(v - i128::from(cmp.op == Lt)),
-            Ne => (),
-            NullSafeEq => return None,
+        if let Some((lo, hi)) = cmp.interval() {
+            group.lower = group.lower.max(lo);
+            group.upper = group.upper.min(hi);
+        } else if cmp.op != Ne {
+            return None;
         }
         group.facts.push((cmp, test));
     }
@@ -134,10 +152,10 @@ pub(super) fn implied<'a>(tests: impl Iterator<Item = &'a Predicate>) -> Vec<Pre
         }
         let fixed = group.facts.iter().find(|(c, _)| c.op == Eq);
         let lower = group.facts.iter().find(|(c, _)| {
-            matches!(c.op, Gt | Ge) && i128::from(c.value) + i128::from(c.op == Gt) == group.lower
+            matches!(c.op, Gt | Ge) && c.interval().is_some_and(|(lo, _)| lo == group.lower)
         });
         let upper = group.facts.iter().find(|(c, _)| {
-            matches!(c.op, Lt | Le) && i128::from(c.value) - i128::from(c.op == Lt) == group.upper
+            matches!(c.op, Lt | Le) && c.interval().is_some_and(|(_, hi)| hi == group.upper)
         });
         for (key, target) in group.members {
             let has = |ops: &[Comparison]| {
