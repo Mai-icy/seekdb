@@ -1,0 +1,25 @@
+tests/pgtest/cases/catalog/t/prepared_activity.test
+  s_d42133dcdf709c::t_8a36890a352077 13-40
+tests/pgtest/cases/catalog/r/prepared_activity.result
+  s_d42133dcdf709c::t_8a36890a352077 13-40
+tests/pgtest/cases/catalog/t/prepared_rebind.test
+  s_d42133dcdf709c::t_8a36890a352077 55-84
+tests/pgtest/cases/catalog/r/prepared_rebind.result
+  s_d42133dcdf709c::t_8a36890a352077 21-32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "f02fa122d3ec4c50977ed45ea4c94ab07aa98ebe",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}
