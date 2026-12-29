@@ -1,0 +1,37 @@
+rust/sql-function/src/manager.rs
+  s_db06429e115975::t_0b063b87591b8e 127-134
+tests/pgtest/cases/dml/r/enum_array_predicates.result
+  s_db06429e115975::t_f2a5488ecab3bb 22-28
+rust/binding/src/overload.rs
+  s_db06429e115975::t_9e8ed79c7e7df6 60-66,648-651
+tests/pgtest/cases/dml/t/enum_expressions.test
+  s_db06429e115975::t_7635836e2031ba 39-40
+rust/binding/src/state.rs
+  s_db06429e115975::t_ed4bcd07e7d0df 268-271
+rust/query/src/codec/walk.rs
+  s_db06429e115975::t_b1b09ce2185599 542-547,601-602
+tests/pgtest/cases/dml/t/enum_array_predicates.test
+  s_db06429e115975::t_5af0f318f24083 34-46
+rust/binding/src/catalog.rs
+  s_db06429e115975::t_fa8275d63ab4b6 69-71
+rust/binding/src/overload/resolve.rs
+  s_db06429e115975::t_49f1ebd9dce730 282-297
+rust/binding/src/predicate.rs
+  s_db06429e115975::t_a512364e1b7a12 605-606
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "0e01820c0e599254c3b4a4dbaf5d3039d1197063",
+  "prompts": {},
+  "sessions": {
+    "s_db06429e115975": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29bbf-c0df-7462-b2c4-bad93dd51b3d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

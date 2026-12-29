@@ -1,0 +1,27 @@
+rust/codegen/src/lower.rs
+  s_d42133dcdf709c::t_e6ee70dba150d8 160
+rust/codegen/src/lower/expression.rs
+  s_d42133dcdf709c::t_8fa8809595c9ce 66,69,73
+rust/codegen/src/query.rs
+  s_d42133dcdf709c::t_a49f83c546d694 17-21,23-25,52,257-258
+rust/codegen/src/query/join.rs
+  s_d42133dcdf709c::t_a635f04a9ed87c 1-278
+rust/codegen/src/query/probe.rs
+  s_d42133dcdf709c::t_b04fa1c3b2908e 1-84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "e7c38a91d63867bc5a77d55965596d7afe4d4586",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

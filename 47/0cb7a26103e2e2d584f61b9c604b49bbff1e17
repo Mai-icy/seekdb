@@ -1,0 +1,23 @@
+docs/developer-guide/en/rust-sql-module-layout.md
+  s_aedb2627f08f0b::t_bcd547b710a3b8 3-10,14-57,82,85,91,101-102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "470cb7a26103e2e2d584f61b9c604b49bbff1e17",
+  "prompts": {},
+  "sessions": {
+    "s_aedb2627f08f0b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29686-658a-7533-aa2b-a0b2d91646fa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_e7b6c21fddd1b4": 116,
+    "t_f6cced6028d267": 115
+  }
+}

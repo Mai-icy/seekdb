@@ -1,0 +1,59 @@
+rust/optimizer/src/catalog.rs
+  s_d42133dcdf709c::t_13de2c50119b42 1-56
+rust/optimizer/src/config.rs
+  s_d42133dcdf709c::t_8cfa34d50f49a0 1-28,30-54
+rust/optimizer/src/cost.rs
+  s_d42133dcdf709c::t_a13c335abe434a 1-102
+rust/optimizer/src/join/equality.rs
+  s_d42133dcdf709c::t_5e8df8836268ad 1-22,24-79,81-84,90-94
+rust/optimizer/src/join/mod.rs
+  s_d42133dcdf709c::t_0fa4ad066f442d 1-69,75-77,79-82,84-275
+rust/optimizer/src/join/reorder.rs
+  s_d42133dcdf709c::t_c771e06f038631 1-144,146-181,183-248
+rust/optimizer/src/lib.rs
+  s_d42133dcdf709c::t_39af91acb33279 15,18-22,24-26,29,31
+rust/optimizer/src/path/best.rs
+  s_d42133dcdf709c::t_1837f8281ceadf 1-67
+rust/optimizer/src/path/fulltext.rs
+  s_d42133dcdf709c::t_3b2db80e0688af 1-65
+rust/optimizer/src/path/index.rs
+  s_d42133dcdf709c::t_4773d78ef54369 1-20,24-97
+rust/optimizer/src/path/keys.rs
+  s_d42133dcdf709c::t_5dbbc268273edc 1-87
+rust/optimizer/src/path/mod.rs
+  s_d42133dcdf709c::t_ffd86351e13237 1-47
+rust/optimizer/src/path/probe.rs
+  s_d42133dcdf709c::t_be4699d2d6eb32 1-85
+rust/optimizer/src/path/properties.rs
+  s_d42133dcdf709c::t_19e47084773e23 1-20,22-31,56-57,59-180
+rust/optimizer/src/path/scan.rs
+  s_d42133dcdf709c::t_ca1bb7c0edaa80 1-16,18-23,34,36-37,39-44,46-150,152-185,190-191,192-223
+rust/optimizer/src/plan.rs
+  s_d42133dcdf709c::t_c29e04d6648fe2 1-156
+rust/optimizer/src/planner/block.rs
+  s_d42133dcdf709c::t_0f98077dda61c7 1-63,65-71
+rust/optimizer/src/planner/joins.rs
+  s_d42133dcdf709c::t_0328103d7ed855 1-16,18-29,30-70,72-74,76-79,84-125
+rust/optimizer/src/planner/mod.rs
+  s_d42133dcdf709c::t_da61a3997942c3 1-59
+rust/optimizer/src/planner/probes.rs
+  s_d42133dcdf709c::t_d753f2765090a3 1-27,31-173
+rust/optimizer/src/planner/source.rs
+  s_d42133dcdf709c::t_59799eadbb49af 1-46,48-127
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "b7ad1673fe61bbf14ec38469e28fbfadc34c2901",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

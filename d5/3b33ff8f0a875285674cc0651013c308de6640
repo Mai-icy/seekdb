@@ -1,0 +1,27 @@
+rust/optimizer/src/logical_plan.rs
+  s_d42133dcdf709c::t_d96d6176bbbed6 81,84-85,93
+rust/server/pg-trigger-host/tuple.h
+  s_d42133dcdf709c::t_6e4a3845fd8090 1-14,16,18
+rust/optimizer/src/logical_optimizer/predicate.rs
+  s_d42133dcdf709c::t_7a95f13a8024b2 1-167
+rust/optimizer/src/logical_optimizer/rules.rs
+  s_d42133dcdf709c::t_5b2ce6ba004f17 1-67,71-90,91-98,102-112,118-119,123-133,137-155
+rust/optimizer/src/logical_optimizer/tree.rs
+  s_d42133dcdf709c::t_19c32371f30c79 1-53,59-63,65-66,78-84,87-102,104-106,117-143,154-155,164-167,169-193
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "d53b33ff8f0a875285674cc0651013c308de6640",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

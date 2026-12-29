@@ -1,0 +1,27 @@
+tests/pgtest/cases/catalog/r/view_write_projection.result
+  s_aedb2627f08f0b::t_15cd20151f423f 1-10
+tests/pgtest/cases/catalog/t/view_write_projection.test
+  s_aedb2627f08f0b::t_7b87264c952369 20-21
+  s_aedb2627f08f0b::t_15cd20151f423f 1-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "c04ef33eaa2e3a15c3da2dee256fae2d0b9d3b7f",
+  "prompts": {},
+  "sessions": {
+    "s_aedb2627f08f0b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29686-658a-7533-aa2b-a0b2d91646fa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_15cd20151f423f": 169,
+    "t_76d4129cab0c7d": 169,
+    "t_7b87264c952369": 169
+  }
+}

@@ -1,0 +1,21 @@
+rust/optimizer/src/query_optimizer/prune.rs
+  s_d42133dcdf709c::t_6cde059b5ffec9 165-178,187
+tests/pgtest/cases/dml/t/having_join_evaluation.test
+  s_d42133dcdf709c::t_a0eafbd0496d58 18-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "6d9feb6e7d01c8d3a951aac82e3ca14e560eec9f",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}
