@@ -1,0 +1,30 @@
+tests/pgtest/cases/dml/r/simplify_conjunctions.result
+  s_d42133dcdf709c::t_6e8001d3afeee9 1-27
+tests/pgtest/cases/dml/t/simplify_conjunctions.test
+  s_d42133dcdf709c::t_6e8001d3afeee9 1-24
+rust/optimizer/src/logical_optimizer/conjunction.rs
+  s_d42133dcdf709c::t_d53b13ce9b660a 1-90
+rust/optimizer/src/logical_optimizer/mod.rs
+  s_d42133dcdf709c::t_741d489bf0bb59 17,24,44-49
+rust/optimizer/src/logical_optimizer/predicate.rs
+  s_d42133dcdf709c::t_57f97ffdebe2f7 17,102,106-109,112-118,121,128,132-140,145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "83dece4a85a9aa107cded4eb7644aba8f976ae73",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_6e8001d3afeee9": 206
+  }
+}

@@ -1,0 +1,21 @@
+tests/pgtest/cases/catalog/t/prepared_activity.test
+  s_d42133dcdf709c::t_fb3a70a228212c 122-183
+tests/pgtest/cases/catalog/r/prepared_activity.result
+  s_d42133dcdf709c::t_fb3a70a228212c 110-147
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "95de9eeb0ded80bf3316e775dbaeb0ee9d5306d7",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

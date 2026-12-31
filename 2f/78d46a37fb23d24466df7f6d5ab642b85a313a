@@ -1,0 +1,49 @@
+rust/binding/src/catalog.rs
+  s_db06429e115975::t_aa973d5c3f6bb8 17,69-78,103-127
+rust/binding/src/declaration/input.rs
+  s_db06429e115975::t_a47601f7be2887 89,104
+rust/binding/src/overload/polymorphic.rs
+  s_db06429e115975::t_e263480ac25b3c 104,132,139,202
+rust/binding/src/overload/resolve/coercion.rs
+  s_db06429e115975::t_fdc4e5b4f0145b 104,109,139
+rust/binding/src/scalar.rs
+  s_db06429e115975::t_74a53168eb4b09 464,471,771-777,779,901-906,912,914-915,917
+rust/binding/src/state.rs
+  s_db06429e115975::t_83051e49bbfff7 249-260
+rust/binding/src/subscript.rs
+  s_db06429e115975::t_adc5011989725c 91,320,324-331,333
+rust/executor/src/operator/query.rs
+  s_db06429e115975::t_5e0da3b87f441e 1803-1813,1825-1831
+rust/optimizer/src/physical_planner/query.rs
+  s_db06429e115975::t_5e500cb346e950 1837
+rust/physical-expr/src/evaluate.rs
+  s_db06429e115975::t_eafaca244d7ecb 670-672,861-868
+rust/physical-plan/src/operator.rs
+  s_db06429e115975::t_35381c676ccedd 673-674
+rust/sql-function/src/builtins/extended.rs
+  s_db06429e115975::t_3cedaf5bb1b7e4 327-331,354-355
+rust/sql-types/src/sql_type/info.rs
+  s_db06429e115975::t_9fedd465f62e57 304-311
+rust/sql/src/session/explain/physical/subplan.rs
+  s_db06429e115975::t_15956a5b74fa4e 143
+tests/pgtest/cases/dml/r/sql_polymorphic_arrays.result
+  s_db06429e115975::t_f7e7761f0d6238 31-52
+tests/pgtest/cases/dml/t/sql_polymorphic_arrays.test
+  s_db06429e115975::t_d2a3b3606a4888 18-47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "2f78d46a37fb23d24466df7f6d5ab642b85a313a",
+  "prompts": {},
+  "sessions": {
+    "s_db06429e115975": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29bbf-c0df-7462-b2c4-bad93dd51b3d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

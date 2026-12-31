@@ -1,0 +1,27 @@
+rust/optimizer/src/logical_optimizer/having.rs
+  s_d42133dcdf709c::t_25e2a1ad6ee340 18-21,23,77-106,135
+tests/pgtest/cases/dml/r/having_join_evaluation.result
+  s_d42133dcdf709c::t_b116d1e344a494 1-3
+tests/pgtest/cases/dml/t/having_join_evaluation.test
+  s_d42133dcdf709c::t_263bd89a754e3a 1-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "815d1eb53b8b8cf43b6c882386b073dbdf5cd0c9",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_25e2a1ad6ee340": 222,
+    "t_6e018b245f6080": 222
+  }
+}

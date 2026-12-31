@@ -1,0 +1,29 @@
+rust/parser/src/ast/node_kind.rs
+  s_aedb2627f08f0b::t_39f6043f783a53 299-300
+rust/parser/src/ddl.rs
+  s_aedb2627f08f0b::t_db2f83fa4e344d 1863-1865
+rust/parser/src/grammar.rs
+  s_aedb2627f08f0b::t_4b10aa0eb5eea8 3481-3482,4148-4149
+rust/parser/src/lib.rs
+  s_aedb2627f08f0b::t_74a7f3031156d1 55
+rust/sql/src/ddl.rs
+  s_aedb2627f08f0b::t_5170d415b1d984 64,406-415
+rust/sql/src/session/ddl.rs
+  s_aedb2627f08f0b::t_6fd7e2d1db1f2c 918,922-925,927,931
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "4a1f5c7cfa3e1acc5ae509dd7bfd7d909087097b",
+  "prompts": {},
+  "sessions": {
+    "s_aedb2627f08f0b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29686-658a-7533-aa2b-a0b2d91646fa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

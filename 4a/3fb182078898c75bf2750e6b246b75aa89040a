@@ -1,0 +1,39 @@
+rust/catalog/src/edit/rule.rs
+  s_aedb2627f08f0b::t_a85a812d75bbaa 57,107-148,154
+rust/catalog/src/edit/view.rs
+  s_aedb2627f08f0b::t_62d77c0f54b49d 60-74,109-115
+rust/catalog/src/resolve/namespace.rs
+  s_aedb2627f08f0b::t_ebb3f46d5a250d 536,544
+rust/catalog/src/rule.rs
+  s_aedb2627f08f0b::t_b801add7f1d53a 57
+rust/ddl/src/view.rs
+  s_aedb2627f08f0b::t_83711b40524d42 41-44,55-64
+rust/parser/src/ddl.rs
+  s_aedb2627f08f0b::t_c8ebdee10bb26b 1672,1674-1676,2249-2262
+rust/parser/src/grammar.rs
+  s_aedb2627f08f0b::t_9363ce26cadd70 2879-2883,2892-2903
+rust/sql-types/src/postgres.rs
+  s_aedb2627f08f0b::t_5d9c8245266f17 23-42
+rust/sql/src/session/ddl.rs
+  s_aedb2627f08f0b::t_5eaac9b8cfd9e1 637-652,660-671
+rust/sql/src/session/ddl/rule.rs
+  s_aedb2627f08f0b::t_558f0f33823fd9 29,45
+rust/sql/src/session/tests/rewrite.rs
+  s_aedb2627f08f0b::t_96a60e3ecbe18d 669-715
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "4a3fb182078898c75bf2750e6b246b75aa89040a",
+  "prompts": {},
+  "sessions": {
+    "s_aedb2627f08f0b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29686-658a-7533-aa2b-a0b2d91646fa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

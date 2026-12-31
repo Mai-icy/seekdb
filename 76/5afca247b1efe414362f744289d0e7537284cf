@@ -1,0 +1,21 @@
+rust/rewrite/src/write.rs
+  s_aedb2627f08f0b::t_532f935a64f836 139-141,148
+rust/sql/src/session/tests/rewrite.rs
+  s_aedb2627f08f0b::t_803fade2aeb5a5 788-802
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "765afca247b1efe414362f744289d0e7537284cf",
+  "prompts": {},
+  "sessions": {
+    "s_aedb2627f08f0b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29686-658a-7533-aa2b-a0b2d91646fa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

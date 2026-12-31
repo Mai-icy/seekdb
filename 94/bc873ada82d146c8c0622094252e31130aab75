@@ -1,0 +1,73 @@
+rust/optimizer/src/query_optimizer/constant.rs
+  s_d42133dcdf709c::t_3d4e08f37ee1b3 23-48,55,62
+  s_d42133dcdf709c::t_22e15f0d2e0826 1-22,49-54,56-61,63-64
+rust/optimizer/src/logical_plan/cte.rs
+  s_d42133dcdf709c::t_3d4e08f37ee1b3 1-193
+rust/sql/src/select/query_catalog.rs
+  s_d42133dcdf709c::t_3d4e08f37ee1b3 29-48
+  s_d42133dcdf709c::t_54d43293189235 1-28,49-60
+rust/optimizer/src/query_optimizer/inline.rs
+  s_d42133dcdf709c::t_3d4e08f37ee1b3 1-165
+rust/optimizer/src/query_optimizer/view.rs
+  s_d42133dcdf709c::t_3d4e08f37ee1b3 20-147
+  s_d42133dcdf709c::t_e4d6e2b34c0886 1-19,148-153
+rust/optimizer/src/query_optimizer/mod.rs
+  s_d42133dcdf709c::t_3d4e08f37ee1b3 21-148,150-151,154,158
+  s_d42133dcdf709c::t_d073f1bbe945cd 1-20,149,152-153,155-157,159-161
+rust/optimizer/src/logical_plan/mod.rs
+  s_d42133dcdf709c::t_3d4e08f37ee1b3 1-1369
+rust/sql/src/select/inline.rs
+  s_d42133dcdf709c::t_3d4e08f37ee1b3 15,17-19,26-27,37,54,61
+rust/optimizer/src/lib.rs
+  s_d42133dcdf709c::t_3d4e08f37ee1b3 15,18,21,23-31,33-34,43
+rust/sql/src/select.rs
+  s_d42133dcdf709c::t_3d4e08f37ee1b3 22
+  s_d42133dcdf709c::t_df8ffe2b0369cd 15-16,37-38,889,1102,1124-1126,1129-1130,1132,1134
+rust/optimizer/src/query_optimizer/associate.rs
+  s_d42133dcdf709c::t_18e681b8066495 125,177,189,274,297,309,341,379,419
+rust/optimizer/src/query_optimizer/full.rs
+  s_d42133dcdf709c::t_8577cd6a811510 153-165,207
+rust/optimizer/src/query_optimizer/normalize/mod.rs
+  s_d42133dcdf709c::t_5f26070add09da 1-230
+rust/optimizer/src/query_optimizer/prune.rs
+  s_d42133dcdf709c::t_5a5f668bada462 18,100-101,104,148-149,155,174,232-233,237,331-332,335,472,482,555-556,559,912
+rust/optimizer/src/query_optimizer/self_join.rs
+  s_d42133dcdf709c::t_cbbb4c81a9128f 17,217,347,351-352,355,635-636,639,861,871-872,875,1025-1026,1029
+rust/optimizer/src/query_optimizer/self_join/derived.rs
+  s_d42133dcdf709c::t_a49035251af894 61-62,65
+rust/optimizer/src/query_optimizer/self_join/optional.rs
+  s_d42133dcdf709c::t_7bb9883da50e13 63-64,67
+rust/optimizer/src/query_optimizer/self_join/scalar.rs
+  s_d42133dcdf709c::t_8abe843d429c2a 41-42,45
+rust/optimizer/src/query_optimizer/set_inputs.rs
+  s_d42133dcdf709c::t_a6a850fdd4186f 17,253,286-287,289,348-349,351
+rust/optimizer/src/query_optimizer/values_array.rs
+  s_d42133dcdf709c::t_c4219d60d1200c 28,122,236
+rust/rewrite/src/lib.rs
+  s_d42133dcdf709c::t_9212ddc1013414 15,17
+rust/sql/src/session/prepared/scan.rs
+  s_d42133dcdf709c::t_c2f2347c2f96ba 98
+rust/sql/src/session/tests/stored_query.rs
+  s_d42133dcdf709c::t_41a19b6bde0239 129,150,903
+rust/sql/src/write/view.rs
+  s_d42133dcdf709c::t_5bfb8a43956991 504
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "94bc873ada82d146c8c0622094252e31130aab75",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_3d4e08f37ee1b3": 188
+  }
+}

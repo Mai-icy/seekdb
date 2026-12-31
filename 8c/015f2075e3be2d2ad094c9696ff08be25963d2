@@ -1,0 +1,55 @@
+rust/sql/src/session/write/merge/matched.rs
+  s_d42133dcdf709c::t_86ce5322acbb2a 62
+rust/sql/src/plan_cache/prepared.rs
+  s_d42133dcdf709c::t_76334c26d0e8bb 21,71,74-75,133,137-138
+rust/sql/src/plan_cache/literal.rs
+  s_d42133dcdf709c::t_76334c26d0e8bb 108,126,132-133
+rust/sql/src/plan_cache/scope.rs
+  s_d42133dcdf709c::t_76334c26d0e8bb 20-21,23-41,50,65-68,77,93
+rust/physical-plan/src/write.rs
+  s_d42133dcdf709c::t_86ce5322acbb2a 65,72
+rust/plan-cache/src/store.rs
+  s_d42133dcdf709c::t_76334c26d0e8bb 17,25,27,32-33,36,44-46,60,71,74-75,79,85
+rust/physical-plan/src/operator.rs
+  s_d42133dcdf709c::t_86ce5322acbb2a 172
+rust/sql/src/plan_cache/shape.rs
+  s_d42133dcdf709c::t_86ce5322acbb2a 61-65,67-70
+rust/sql/src/session/write/cte.rs
+  s_d42133dcdf709c::t_86ce5322acbb2a 211
+rust/sql/src/session/write.rs
+  s_d42133dcdf709c::t_86ce5322acbb2a 25,708,738,768-771,803-808,810-812,814,832,852,858-862,1463-1468,1471,1477-1481,1527,1586,1592,1788,1805,1807-1812,1888-1893
+  s_d42133dcdf709c::t_f733045789163e 809,857
+rust/sql/src/plan_cache.rs
+  s_d42133dcdf709c::t_86ce5322acbb2a 31-33,97,101
+  s_d42133dcdf709c::t_76334c26d0e8bb 15,44
+rust/binding/src/write.rs
+  s_d42133dcdf709c::t_35760938d951c2 24
+rust/plan-cache/src/policy.rs
+  s_d42133dcdf709c::t_40d5d201209958 125-128,131
+rust/sql/src/plan_cache/mutation.rs
+  s_d42133dcdf709c::t_ad510fe4f2ae5d 1-120
+rust/sql/src/write.rs
+  s_d42133dcdf709c::t_81909f4fc60d3b 29-31
+rust/sql/src/write/template.rs
+  s_d42133dcdf709c::t_15be0936e3fe85 1-56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "8c015f2075e3be2d2ad094c9696ff08be25963d2",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_76334c26d0e8bb": 274,
+    "t_86ce5322acbb2a": 274
+  }
+}

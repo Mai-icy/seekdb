@@ -1,0 +1,64 @@
+tests/pgtest/cases/ddl/t/view_update_rule.test
+  s_aedb2627f08f0b::t_1e698f31b4a635 7,16,26,30-32
+tests/pgtest/cases/ddl/r/view_rule.result
+  s_aedb2627f08f0b::t_1e698f31b4a635 17
+tests/pgtest/cases/recovery/r/generated_rule.result
+  s_aedb2627f08f0b::t_1e698f31b4a635 3
+tests/pgtest/cases/ddl/r/trigger_view_also.result
+  s_aedb2627f08f0b::t_1e698f31b4a635 12-13
+tests/pgtest/cases/ddl/t/trigger_view_also.test
+  s_aedb2627f08f0b::t_1e698f31b4a635 22
+tests/pgtest/cases/ddl/t/rule_trigger_view.test
+  s_aedb2627f08f0b::t_1e698f31b4a635 24,26,28
+  s_aedb2627f08f0b::t_3f39450f78f155 35-36,38
+tests/pgtest/cases/recovery/t/generated_rule.test
+  s_aedb2627f08f0b::t_1e698f31b4a635 4,6,17
+tests/pgtest/cases/ddl/t/view_rule.test
+  s_aedb2627f08f0b::t_1e698f31b4a635 4
+tests/pgtest/cases/ddl/t/trigger_view_also_update.test
+  s_aedb2627f08f0b::t_1e698f31b4a635 23,29-32
+tests/pgtest/cases/dml/t/joined_view_update.test
+  s_aedb2627f08f0b::t_1e698f31b4a635 8-9
+tests/pgtest/cases/catalog/t/view_write_events.test
+  s_aedb2627f08f0b::t_1e698f31b4a635 11
+tests/pgtest/cases/catalog/r/view_write_events.result
+  s_aedb2627f08f0b::t_1e698f31b4a635 14
+tests/pgtest/cases/ddl/r/create_rule_unsupported.result
+  s_aedb2627f08f0b::t_bd6a20a16e5048 1-8,11-12
+tests/pgtest/cases/ddl/r/rule_trigger_view.result
+  s_aedb2627f08f0b::t_bff9bc8e10caeb 6-12
+tests/pgtest/cases/ddl/r/trigger_generated_images.result
+  s_aedb2627f08f0b::t_53d16669285165 2,8
+tests/pgtest/cases/ddl/r/trigger_row_suppression_order.result
+  s_aedb2627f08f0b::t_c88b2baaa43867 12-13,18-23
+tests/pgtest/cases/ddl/r/view_update_join_subquery.result
+  s_aedb2627f08f0b::t_f61d63f349fd60 2-4,8-11
+tests/pgtest/cases/ddl/r/view_update_rule.result
+  s_aedb2627f08f0b::t_48f62c8ffadaef 9-10,14-15
+tests/pgtest/cases/ddl/t/create_rule_unsupported.test
+  s_aedb2627f08f0b::t_de23b8c1b0abd2 2-4,6,8-9,11-12,14,17-32
+tests/pgtest/cases/ddl/t/trigger_deferred_batch.test
+  s_aedb2627f08f0b::t_43ea8a0773bfa0 26,29,34,39,42
+tests/pgtest/cases/ddl/t/trigger_generated_images.test
+  s_aedb2627f08f0b::t_4fb6ad31b87900 3,14-19
+tests/pgtest/cases/ddl/t/view_update_join_subquery.test
+  s_aedb2627f08f0b::t_dd3f6c4046f06e 10
+tests/pgtest/protocol_test.go
+  s_aedb2627f08f0b::t_6f895ce91762bb 1863,1879-1890,1898-1902,1906-1907
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "4c1d45ab4c07a4483e83be565c9645608ede3813",
+  "prompts": {},
+  "sessions": {
+    "s_aedb2627f08f0b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29686-658a-7533-aa2b-a0b2d91646fa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

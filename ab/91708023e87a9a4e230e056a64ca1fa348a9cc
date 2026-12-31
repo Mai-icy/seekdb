@@ -1,0 +1,30 @@
+tests/pgtest/cases/dml/t/group_restrictions.test
+  s_d42133dcdf709c::t_2ba42d0b31499c 1-19
+rust/optimizer/src/logical_optimizer/having.rs
+  s_d42133dcdf709c::t_15dbe77c5081cd 1-136
+rust/optimizer/src/logical_optimizer/mod.rs
+  s_d42133dcdf709c::t_11762acaa61b52 20,31,54
+rust/optimizer/src/query_optimizer/mod.rs
+  s_d42133dcdf709c::t_82dca57874659b 139-140,157,163-174
+tests/pgtest/cases/dml/r/group_restrictions.result
+  s_d42133dcdf709c::t_d22aa12e4044d8 1-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "ab91708023e87a9a4e230e056a64ca1fa348a9cc",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_2ba42d0b31499c": 212
+  }
+}

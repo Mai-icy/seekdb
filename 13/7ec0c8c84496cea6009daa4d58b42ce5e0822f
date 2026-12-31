@@ -1,0 +1,26 @@
+tests/pgtest/cases/dml/t/set_distinct_inputs.test
+  s_d42133dcdf709c::t_5800e012e25d54 1-16
+rust/optimizer/src/query_optimizer/set_inputs.rs
+  s_d42133dcdf709c::t_27b3e4f615cb6a 284-296,366-376,394-396
+tests/pgtest/cases/dml/r/set_distinct_inputs.result
+  s_d42133dcdf709c::t_630594f877b3c0 1-44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "137ec0c8c84496cea6009daa4d58b42ce5e0822f",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_5800e012e25d54": 212
+  }
+}

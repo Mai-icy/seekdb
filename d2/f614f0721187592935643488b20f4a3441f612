@@ -1,0 +1,21 @@
+rust/sql/src/plan_cache/literal.rs
+  s_d42133dcdf709c::t_b8c88669a97129 55-56,58
+rust/sql/src/statement.rs
+  s_d42133dcdf709c::t_a798f95caefc4b 112-116,119
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "d2f614f0721187592935643488b20f4a3441f612",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

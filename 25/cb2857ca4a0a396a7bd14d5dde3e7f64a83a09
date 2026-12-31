@@ -1,0 +1,31 @@
+rust/optimizer/src/logical_optimizer/block.rs
+  s_d42133dcdf709c::t_fd6d09290f1554 28-30
+rust/optimizer/src/logical_plan/mod.rs
+  s_d42133dcdf709c::t_5fc5f6d15bb33e 284
+rust/optimizer/src/physical_planner/query/join_limit.rs
+  s_d42133dcdf709c::t_431d834d61ef3c 19,24
+rust/optimizer/src/physical_planner/query/point_join.rs
+  s_d42133dcdf709c::t_12b9389cd25038 38
+rust/optimizer/src/physical_planner/shape.rs
+  s_d42133dcdf709c::t_e122db2b8f83fc 23-34
+rust/optimizer/src/query_optimizer/merge.rs
+  s_d42133dcdf709c::t_adf9976aff09e1 32-36
+rust/optimizer/src/query_optimizer/prune.rs
+  s_d42133dcdf709c::t_1752c87a057d55 264-266,273
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "25cb2857ca4a0a396a7bd14d5dde3e7f64a83a09",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

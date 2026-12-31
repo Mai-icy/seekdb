@@ -1,0 +1,44 @@
+rust/optimizer/src/physical_planner/query.rs
+  s_d42133dcdf709c::t_f02bb2cb296ff0 82
+  s_d42133dcdf709c::t_b80959fa6838cf 70,80-81,83,298-311,323,325-327,876-877,2590-2591,2593-2594,3185-3194
+rust/optimizer/src/logical_plan/mod.rs
+  s_d42133dcdf709c::t_ebb004a960d632 18-19,37
+rust/optimizer/src/logical_plan/source.rs
+  s_d42133dcdf709c::t_72a29e6a36e3b1 1-321
+rust/optimizer/src/physical_planner/catalog.rs
+  s_d42133dcdf709c::t_8495b4da23a171 1-563
+rust/optimizer/src/physical_planner/lower.rs
+  s_d42133dcdf709c::t_c5530ac309d9b8 81,89
+rust/optimizer/src/physical_planner/mod.rs
+  s_d42133dcdf709c::t_b4358dffa75698 25,32-34
+rust/optimizer/src/physical_planner/query/dimensions/preserved.rs
+  s_d42133dcdf709c::t_446e9db542ccb9 173-176
+rust/optimizer/src/physical_planner/query/lateral_join/projected.rs
+  s_d42133dcdf709c::t_0e845e04b422fd 18
+rust/optimizer/src/query_optimizer/associate.rs
+  s_d42133dcdf709c::t_276d46b2aa13f4 195
+rust/optimizer/src/query_optimizer/set_inputs.rs
+  s_d42133dcdf709c::t_7e56ae716c9e3f 317
+rust/optimizer/src/logical_optimizer/push_down.rs
+  s_d42133dcdf709c::t_6f88b1645b6040 87-88,90-93
+  s_d42133dcdf709c::t_e3e21a5a6e3853 63-65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "86d9ba41671fe4b7ccab1851318bd45ab7c2f7dd",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_f02bb2cb296ff0": 191
+  }
+}

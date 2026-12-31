@@ -1,0 +1,28 @@
+tests/pgtest/cases/dml/t/simplify_order.test
+  s_d42133dcdf709c::t_d4332139954c00 1-20
+tests/pgtest/cases/dml/r/simplify_order.result
+  s_d42133dcdf709c::t_d4332139954c00 1-22
+rust/optimizer/src/logical_optimizer/mod.rs
+  s_d42133dcdf709c::t_adf8ee88c55939 19,27,51
+rust/optimizer/src/logical_optimizer/order.rs
+  s_d42133dcdf709c::t_812d09173a7b21 1-78
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "4de207ed33e603a4b576c6c11b98f0d317bb9fca",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_d4332139954c00": 206
+  }
+}
