@@ -1,0 +1,21 @@
+tests/pgtest/cases/catalog/t/prepared_signature.test
+  s_d42133dcdf709c::t_2d85457c623e42 32-76
+tests/pgtest/cases/catalog/r/prepared_signature.result
+  s_d42133dcdf709c::t_2d85457c623e42 17-61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "429840acefb0e3d337b71a787e10e5b18c678646",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}
