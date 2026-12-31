@@ -1,0 +1,19 @@
+rust/optimizer/src/query_optimizer/keys.rs
+  s_d42133dcdf709c::t_8d1e4eb7118dc4 46-48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "46271a9d51678af04dc9ae7eb60bb09c9279371c",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

@@ -1,0 +1,28 @@
+tests/pgtest/cases/dml/r/group_join_pruning.result
+  s_db06429e115975::t_d6de658fd1c202 1-31
+rust/optimizer/src/query_optimizer/prune.rs
+  s_db06429e115975::t_d6de658fd1c202 264-269,273-275,301
+tests/pgtest/cases/dml/t/group_join_pruning.test
+  s_db06429e115975::t_d6de658fd1c202 1-18
+rust/optimizer/src/query_optimizer/keys.rs
+  s_db06429e115975::t_d6de658fd1c202 130-167
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "9288fee2d3e362dcbfb5c60df1545b6ba09dd6a2",
+  "prompts": {},
+  "sessions": {
+    "s_db06429e115975": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29bbf-c0df-7462-b2c4-bad93dd51b3d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_d6de658fd1c202": 58
+  }
+}

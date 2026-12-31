@@ -1,0 +1,25 @@
+rust/plan-cache/src/policy.rs
+  s_d42133dcdf709c::t_036c138f889275 41,90-98,101-102,106-113,116-117,121-122,125-137,140-143,148,151
+rust/plan-cache/src/source.rs
+  s_d42133dcdf709c::t_d5a32f38f3c31e 18
+rust/sql/src/plan_cache/planner.rs
+  s_d42133dcdf709c::t_2e2988b0729602 19,47-51,61-62,67-70,87-92,96-97,100,102-134
+rust/sql/src/plan_cache/prepared.rs
+  s_d42133dcdf709c::t_d3ba60cf7ccb57 35,49-50,54,89,113,130
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "da8567e4bcdeb2353437826bcb79da5f5ad8898c",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

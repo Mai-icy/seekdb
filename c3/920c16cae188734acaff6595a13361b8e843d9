@@ -1,0 +1,27 @@
+rust/binding/src/overload.rs
+  s_db06429e115975::t_684afc2e89c069 543-554,2073
+rust/binding/src/overload/record.rs
+  s_db06429e115975::t_371cb4b93fa91f 156
+rust/binding/src/scalar.rs
+  s_db06429e115975::t_632801ccadf573 473
+tests/pgtest/cases/dml/r/sql_polymorphic_arrays.result
+  s_db06429e115975::t_10902614731555 61-63
+tests/pgtest/cases/dml/t/sql_polymorphic_arrays.test
+  s_db06429e115975::t_5b247ca05deb2b 74-89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "c3920c16cae188734acaff6595a13361b8e843d9",
+  "prompts": {},
+  "sessions": {
+    "s_db06429e115975": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29bbf-c0df-7462-b2c4-bad93dd51b3d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

@@ -1,0 +1,33 @@
+tests/pgtest/cases/dml/r/simplify_order.result
+  s_d42133dcdf709c::t_45999da521bb27 23-32
+tests/pgtest/cases/dml/t/simplify_order.test
+  s_d42133dcdf709c::t_45999da521bb27 23-27
+  s_d42133dcdf709c::t_a191f4fac66905 20-22
+rust/optimizer/src/physical_planner/builder.rs
+  s_d42133dcdf709c::t_a99ea40630ad4b 45-47,294,1414,1597-1598,1638
+rust/optimizer/src/physical_planner/builder/set.rs
+  s_d42133dcdf709c::t_fd83d83fe07f99 175
+rust/optimizer/src/physical_planner/query.rs
+  s_d42133dcdf709c::t_e880cae859b92f 2291-2297
+rust/optimizer/src/physical_planner/query/extrema.rs
+  s_d42133dcdf709c::t_258fdc6e560b2b 404
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "356a8cb4a4326b66356588dd7fce9a1bb62f9cb8",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_45999da521bb27": 226
+  }
+}

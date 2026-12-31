@@ -1,0 +1,72 @@
+rust/catalog/src/resolve/deparse.rs
+  s_aedb2627f08f0b::t_b1d6fe1073b46d 447-451,475
+rust/server/src/postgres/output.rs
+  s_aedb2627f08f0b::t_b1d6fe1073b46d 59-64
+rust/sql/src/statement.rs
+  s_aedb2627f08f0b::t_b1d6fe1073b46d 258,311
+rust/query/src/lib.rs
+  s_aedb2627f08f0b::t_b1d6fe1073b46d 213
+rust/codegen/src/lower/write.rs
+  s_aedb2627f08f0b::t_b1d6fe1073b46d 57
+rust/sql/src/write/rule.rs
+  s_aedb2627f08f0b::t_b1d6fe1073b46d 53,100,182,253,344
+rust/sql/src/write.rs
+  s_aedb2627f08f0b::t_b1d6fe1073b46d 213,261,327
+rust/codegen/src/lib.rs
+  s_aedb2627f08f0b::t_b1d6fe1073b46d 47
+rust/query/src/write.rs
+  s_aedb2627f08f0b::t_b1d6fe1073b46d 59-70,77,91,100,107,113,115,129
+rust/rewrite/src/statement.rs
+  s_aedb2627f08f0b::t_b1d6fe1073b46d 96-101
+rust/catalog/src/rule.rs
+  s_aedb2627f08f0b::t_b1d6fe1073b46d 36,97-99
+rust/sql/src/session/ddl/rule.rs
+  s_aedb2627f08f0b::t_b1d6fe1073b46d 99-102
+rust/parser/src/ast/node_kind.rs
+  s_aedb2627f08f0b::t_b1d6fe1073b46d 356-358
+rust/sql/src/session/write.rs
+  s_aedb2627f08f0b::t_b1d6fe1073b46d 39,126-130,135,173,183,340-343,589
+rust/sql/src/rows/deferred.rs
+  s_aedb2627f08f0b::t_b1d6fe1073b46d 24-25,75,79,83,85,91
+rust/sql/src/write/view.rs
+  s_aedb2627f08f0b::t_b1d6fe1073b46d 178,215
+rust/server/src/postgres.rs
+  s_aedb2627f08f0b::t_b1d6fe1073b46d 376-378
+rust/rewrite/src/generated.rs
+  s_aedb2627f08f0b::t_b1d6fe1073b46d 121
+rust/sql/src/instance.rs
+  s_aedb2627f08f0b::t_b1d6fe1073b46d 50
+rust/parser/src/grammar.rs
+  s_aedb2627f08f0b::t_b1d6fe1073b46d 2863-2873,4339
+rust/sql/src/lib.rs
+  s_aedb2627f08f0b::t_b1d6fe1073b46d 70,74-75
+rust/sql/src/session.rs
+  s_aedb2627f08f0b::t_b1d6fe1073b46d 176,219,427-437,498-507,1110-1114
+rust/query/src/codec/rule.rs
+  s_aedb2627f08f0b::t_b1d6fe1073b46d 124-127,158
+rust/parser/src/node.rs
+  s_aedb2627f08f0b::t_b1d6fe1073b46d 1173-1176
+rust/sql/src/notify.rs
+  s_aedb2627f08f0b::t_e069a37d769759 1-115
+rust/sql/src/session/tests/rewrite.rs
+  s_aedb2627f08f0b::t_678bdae001a3e9 856-885
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "e0c239fe51b3c8275434d75a248a93a412dac8a7",
+  "prompts": {},
+  "sessions": {
+    "s_aedb2627f08f0b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29686-658a-7533-aa2b-a0b2d91646fa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_b1d6fe1073b46d": 88
+  }
+}

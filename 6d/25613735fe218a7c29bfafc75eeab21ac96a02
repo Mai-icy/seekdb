@@ -1,0 +1,35 @@
+rust/optimizer/src/physical_planner/join/mod.rs
+  s_d42133dcdf709c::t_f72ca65e66cb3f 19
+rust/optimizer/src/physical_planner/join/partition_exists.rs
+  s_d42133dcdf709c::t_055c31302a14c3 18,26,28,34,39,44,51,61,88-89,138,147,151,165-166,196,198-200,249-253,256,258-262,276,279
+rust/optimizer/src/physical_planner/scan/mod.rs
+  s_d42133dcdf709c::t_3c4b35cfbd98f3 18
+rust/optimizer/src/physical_planner/scan/prepared.rs
+  s_d42133dcdf709c::t_65e09f21086e7f 1-130
+rust/optimizer/src/query_optimizer/mod.rs
+  s_d42133dcdf709c::t_53bb0677a25b6e 103-124
+rust/sql/src/select.rs
+  s_d42133dcdf709c::t_66b3c5b122ee12 1056,1059-1094,1196,1211-1213
+rust/sql/src/session/explain/measured.rs
+  s_d42133dcdf709c::t_60cfbbd68151a1 411-435,437,441,444
+rust/sql/src/session/prepared/scan.rs
+  s_d42133dcdf709c::t_6895f96bed9402 20-24,39-41,47-51,56-58,61-67,82-93,95-100,102-106,108-131,133-143,156-157,162-184,186-196,198,200
+rust/sql/src/session/write.rs
+  s_d42133dcdf709c::t_90c3f157e34ef1 39,1154-1156,1162,1164-1172,1174
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "6d25613735fe218a7c29bfafc75eeab21ac96a02",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

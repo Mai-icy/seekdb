@@ -1,0 +1,41 @@
+rust/catalog/src/resolve/namespace.rs
+  s_aedb2627f08f0b::t_9bd83a683ee621 531,536,539,544
+rust/catalog/src/rule.rs
+  s_aedb2627f08f0b::t_db9347ef2b206b 62-72
+rust/sql/src/rows.rs
+  s_aedb2627f08f0b::t_090f87c875acea 127-131,353
+rust/sql/src/rows/views.rs
+  s_aedb2627f08f0b::t_4093e143454482 84,96,109
+rust/sql/src/session.rs
+  s_aedb2627f08f0b::t_8ff51c1b298a1f 249,863
+rust/sql/src/session/environment.rs
+  s_aedb2627f08f0b::t_e269b9cf389ea1 23-32,204
+rust/sql/src/session/functions.rs
+  s_aedb2627f08f0b::t_d2718b93b8b098 634
+rust/sql/src/session/tests/rewrite.rs
+  s_aedb2627f08f0b::t_1e0a1a9b822073 832-855
+rust/sql/src/session/write.rs
+  s_aedb2627f08f0b::t_c42ee8fec5818d 83
+rust/variable-types/src/settings.rs
+  s_aedb2627f08f0b::t_b9df8d7db0d0f0 136,205,236
+tests/pgtest/cases/ddl/r/extended_rewrite.result
+  s_aedb2627f08f0b::t_807cea02af1dd3 1-12
+tests/pgtest/cases/ddl/t/extended_rewrite.test
+  s_aedb2627f08f0b::t_b76713d91c29d4 1-32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "91066a028b9490fb61229ca42dfbfbbc483dee9c",
+  "prompts": {},
+  "sessions": {
+    "s_aedb2627f08f0b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29686-658a-7533-aa2b-a0b2d91646fa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

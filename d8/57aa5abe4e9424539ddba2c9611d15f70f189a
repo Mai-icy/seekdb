@@ -1,0 +1,25 @@
+rust/sql/src/plan_cache.rs
+  s_d42133dcdf709c::t_c4f6863ba39acf 56-63
+rust/sql/src/session.rs
+  s_d42133dcdf709c::t_49b0d7f63e4a7a 1549,1574,1576-1577
+tests/pgtest/cases/dml/r/plan_retry_usage.result
+  s_d42133dcdf709c::t_9d84c1cb2884d6 11-21
+tests/pgtest/cases/dml/t/plan_retry_usage.test
+  s_d42133dcdf709c::t_fb573ad56f48cd 14-31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "d857aa5abe4e9424539ddba2c9611d15f70f189a",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

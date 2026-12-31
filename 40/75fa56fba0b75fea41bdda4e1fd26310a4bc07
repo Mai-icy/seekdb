@@ -1,0 +1,19 @@
+rust/binding/src/sources.rs
+  s_db06429e115975::t_bb79347ef923b4 1160,1346,1353-1357,1360-1363,1365-1367,1370-1385
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "4075fa56fba0b75fea41bdda4e1fd26310a4bc07",
+  "prompts": {},
+  "sessions": {
+    "s_db06429e115975": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29bbf-c0df-7462-b2c4-bad93dd51b3d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

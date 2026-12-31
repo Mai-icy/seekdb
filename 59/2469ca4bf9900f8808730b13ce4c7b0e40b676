@@ -1,0 +1,23 @@
+tests/pgtest/cases/ddl/t/rewrite_visibility.test
+  s_aedb2627f08f0b::t_d453543b8fb789 1-25
+tests/pgtest/cases/ddl/r/rewrite_visibility.result
+  s_aedb2627f08f0b::t_d453543b8fb789 1-6
+rust/sql/src/session/write/dml.rs
+  s_aedb2627f08f0b::t_6e50af33630cb7 268-270,272
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "592469ca4bf9900f8808730b13ce4c7b0e40b676",
+  "prompts": {},
+  "sessions": {
+    "s_aedb2627f08f0b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29686-658a-7533-aa2b-a0b2d91646fa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

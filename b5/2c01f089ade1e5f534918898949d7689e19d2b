@@ -1,0 +1,33 @@
+rust/binding/src/overload.rs
+  s_db06429e115975::t_c88a4b1ada745e 639-644,983,1228-1232,1275-1279,1317-1322,1979
+rust/binding/src/scalar.rs
+  s_db06429e115975::t_61d3f9640f19f8 464-466,479,813-816,898-905
+rust/optimizer/src/physical_planner/lower/expression.rs
+  s_db06429e115975::t_b850d3e3346a39 721-722,1028-1030
+rust/query/src/codec/walk.rs
+  s_db06429e115975::t_d1eca758161254 858
+rust/scalar/src/assignment.rs
+  s_db06429e115975::t_bda21527e37920 59-61
+rust/scalar/src/lib.rs
+  s_db06429e115975::t_510a7d2472d47a 1707-1714
+tests/pgtest/cases/dml/r/enum_array_predicates.result
+  s_db06429e115975::t_c945dae76fdd48 1-21
+tests/pgtest/cases/dml/t/enum_array_predicates.test
+  s_db06429e115975::t_11ba762e72ccc4 1-36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "b52c01f089ade1e5f534918898949d7689e19d2b",
+  "prompts": {},
+  "sessions": {
+    "s_db06429e115975": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29bbf-c0df-7462-b2c4-bad93dd51b3d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

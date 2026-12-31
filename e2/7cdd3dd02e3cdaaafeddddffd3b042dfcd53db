@@ -1,0 +1,37 @@
+rust/plan-cache/src/store.rs
+  s_d42133dcdf709c::t_8ed563adc06483 17,61-80
+rust/sql/src/plan_cache.rs
+  s_d42133dcdf709c::t_026484cd1cdb15 15-21,23,29,39,98,110-112
+rust/sql/src/plan_cache/admission.rs
+  s_d42133dcdf709c::t_65d46ae6e00d3f 1-122
+rust/sql/src/plan_cache/dependency.rs
+  s_d42133dcdf709c::t_3900dbb71345dc 18,82-86,122-126
+rust/sql/src/plan_cache/literal.rs
+  s_d42133dcdf709c::t_e8a95ddb92e11d 18-20,24,108,117
+rust/sql/src/plan_cache/planner.rs
+  s_d42133dcdf709c::t_76b1f2d0628ddf 20-23,37-40,109-110
+rust/sql/src/plan_cache/prepared.rs
+  s_d42133dcdf709c::t_7ef6a3e795681e 18-22,24,26,31-34,38-49,51-52,54-58,66,80,87,98,101-102,107,109,113,118,120,122-123,126-132,135-136,138,142
+rust/sql/src/plan_cache/shape.rs
+  s_d42133dcdf709c::t_3ea03e5aa423fc 15-18,23-24,56-57,63-64,68,71-72,74,79,83,85-87,94
+rust/sql/src/plan_cache/snapshot.rs
+  s_d42133dcdf709c::t_53c941923e142d 17-20,23-26,37-40,42,121
+rust/sql/src/session.rs
+  s_d42133dcdf709c::t_e483cf034fb0a0 1443-1444
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "e27cdd3dd02e3cdaaafeddddffd3b042dfcd53db",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

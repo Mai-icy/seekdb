@@ -1,0 +1,25 @@
+tests/pgtest/cases/dml/t/physical_explain.test
+  s_d42133dcdf709c::t_ea39b86b51b159 14-16
+tests/pgtest/cases/dml/r/physical_explain.result
+  s_d42133dcdf709c::t_685f773e04646e 32-36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "6d8b76d71cc026cbc42fa30629ad6319b8028b01",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_685f773e04646e": 218,
+    "t_ea39b86b51b159": 218
+  }
+}
