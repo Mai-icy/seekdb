@@ -1,0 +1,14 @@
+rust/executor/src/lib.rs
+  h_7188249216513d 17-29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "518398ee82f54b5130845dca6a9d059193eb7515",
+  "prompts": {},
+  "humans": {
+    "h_7188249216513d": {
+      "author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

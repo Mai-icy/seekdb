@@ -1,0 +1,36 @@
+rust/optimizer/src/query_optimizer/set_inputs.rs
+  s_db06429e115975::t_e29ca59a7b5d20 17,140,300-305,307-310,384-388,393,414
+rust/optimizer/src/query_optimizer/keys.rs
+  s_db06429e115975::t_e29ca59a7b5d20 189-199
+tests/pgtest/cases/dml/r/nested_groups.result
+  s_d42133dcdf709c::t_adcd8d3871d9d2 1-47
+tests/pgtest/cases/dml/t/nested_groups.test
+  s_d42133dcdf709c::t_310b31a6b80829 1-18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "2ec26c80ee4b0f3b71b52f175be3d9c91c72f6ed",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    },
+    "s_db06429e115975": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29bbf-c0df-7462-b2c4-bad93dd51b3d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_e29ca59a7b5d20": 58
+  }
+}

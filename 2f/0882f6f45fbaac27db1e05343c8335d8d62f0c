@@ -1,0 +1,43 @@
+rust/binding/src/overload.rs
+  s_db06429e115975::t_6bd2b333a1b41c 1033-1040,1048,1525
+rust/binding/src/overload/resolve.rs
+  s_db06429e115975::t_2608db8a6a5a69 247,290-291
+rust/binding/src/scalar.rs
+  s_db06429e115975::t_2dc2223468e1dc 814-823
+rust/query/src/codec/walk.rs
+  s_db06429e115975::t_7f5d7316f135e3 899-901
+rust/sql-function/src/builtins/arrays.rs
+  s_db06429e115975::t_1fa3ca3ac47724 33-34
+rust/sql-function/src/builtins/postgres.rs
+  s_db06429e115975::t_5d3d0a5e76fbae 287-291
+rust/sql-function/src/manager.rs
+  s_db06429e115975::t_40ae18b957a4a0 136-138
+rust/sql-types/src/postgres/polymorphic.rs
+  s_db06429e115975::t_aac59d11be249e 81
+rust/sql-types/src/postgres/routines.rs
+  s_db06429e115975::t_f072254dde7385 650-654
+rust/sql-types/src/sql_type/info.rs
+  s_db06429e115975::t_7f32f2adf142c4 150-158,294
+rust/sql/src/session/functions/json.rs
+  s_db06429e115975::t_2c3f89d8a34267 128-136
+tests/pgtest/cases/dml/r/enum_domain_arrays.result
+  s_db06429e115975::t_4f58c578def21f 12-17
+tests/pgtest/cases/dml/t/enum_domain_arrays.test
+  s_db06429e115975::t_ac3e8bd3bfa9a1 38-58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "2f0882f6f45fbaac27db1e05343c8335d8d62f0c",
+  "prompts": {},
+  "sessions": {
+    "s_db06429e115975": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29bbf-c0df-7462-b2c4-bad93dd51b3d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

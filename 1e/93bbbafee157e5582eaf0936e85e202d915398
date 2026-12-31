@@ -1,0 +1,36 @@
+tests/pgtest/cases/ddl/t/rewrite_pipeline.test
+  s_aedb2627f08f0b::t_15bb5a437c2a45 1-32
+tests/pgtest/cases/ddl/t/insert_rules.test
+  s_aedb2627f08f0b::t_43cef77c2596af 1-30
+tests/pgtest/cases/catalog/t/rewrite_nested_views.test
+  s_aedb2627f08f0b::t_c8b5eb7a9ed9f2 1-10
+tests/pgtest/cases/catalog/r/rewrite_nested_views.result
+  s_aedb2627f08f0b::t_c8b5eb7a9ed9f2 1-10
+tests/pgtest/cases/ddl/r/insert_rules.result
+  s_aedb2627f08f0b::t_f87267b8f3e232 1-21
+tests/pgtest/cases/ddl/r/rewrite_pipeline.result
+  s_aedb2627f08f0b::t_15bb5a437c2a45 1-23
+docs/developer-guide/en/rust-dml-rules.md
+  s_aedb2627f08f0b::t_c8b5eb7a9ed9f2 1-3,5-65,67-74,76,78-85,94-97,103-121,128-130,132,134-149
+  s_aedb2627f08f0b::t_9baa3df8c6fef6 4,66,75,77,86-93,98-102,122-127,131,133
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "1e93bbbafee157e5582eaf0936e85e202d915398",
+  "prompts": {},
+  "sessions": {
+    "s_aedb2627f08f0b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29686-658a-7533-aa2b-a0b2d91646fa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": null
+    }
+  },
+  "trace_turns": {
+    "t_0236a08e830ce4": 100,
+    "t_b3704eb8572741": 140
+  }
+}

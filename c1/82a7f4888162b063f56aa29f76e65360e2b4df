@@ -1,0 +1,19 @@
+tests/pgtest/cases/dml/r/physical_insert_source.result
+  s_d42133dcdf709c::t_865bc48447f6bf 49-52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "c182a7f4888162b063f56aa29f76e65360e2b4df",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

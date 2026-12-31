@@ -1,0 +1,22 @@
+tests/pgtest/cases/dml/r/factor_disjunctions.result
+  s_d42133dcdf709c::t_b3ebb9d316a175 26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "e867ce26d0d934c58c1b47d300b32f1d47b96a34",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_fa5754162e746f": 212
+  }
+}

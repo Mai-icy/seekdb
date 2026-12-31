@@ -1,0 +1,21 @@
+rust/query/tests/enum_array_codec.rs
+  s_db06429e115975::t_4222d42c24354c 1-34
+rust/sql-types/src/sql_type/stored.rs
+  s_db06429e115975::t_3c6185d9745fb4 25-29,34-41,90-95
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "988a0bc736d626866fa7b09b3685fdb3d5d70222",
+  "prompts": {},
+  "sessions": {
+    "s_db06429e115975": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29bbf-c0df-7462-b2c4-bad93dd51b3d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

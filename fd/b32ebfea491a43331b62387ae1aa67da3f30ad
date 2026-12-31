@@ -1,0 +1,25 @@
+tests/pgtest/cases/dml/t/or_absorption.test
+  s_d42133dcdf709c::t_fa5754162e746f 1-14
+rust/optimizer/src/logical_optimizer/bounds.rs
+  s_d42133dcdf709c::t_6d9956f3d90322 23-46,125-129,155,158
+rust/optimizer/src/logical_optimizer/disjunction.rs
+  s_d42133dcdf709c::t_2272f150175e0f 17,78,89-120
+tests/pgtest/cases/dml/r/or_absorption.result
+  s_d42133dcdf709c::t_9a6c74675aeaa9 1-29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "fdb32ebfea491a43331b62387ae1aa67da3f30ad",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+rust/catalog/src/dml_rule.rs
+  s_aedb2627f08f0b::t_d87503b3f7c7ca 145-146,148-149
+tests/pgtest/cases/ddl/r/rewrite_action_chain.result
+  s_aedb2627f08f0b::t_3e218f1665596b 22-27
+tests/pgtest/cases/ddl/t/rewrite_action_chain.test
+  s_aedb2627f08f0b::t_d253fd3ba12983 24-35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "1679d089ec7a455172bca36c169a83a3a93f7300",
+  "prompts": {},
+  "sessions": {
+    "s_aedb2627f08f0b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29686-658a-7533-aa2b-a0b2d91646fa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

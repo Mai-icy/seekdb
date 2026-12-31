@@ -1,0 +1,24 @@
+tools/arch/check_arch.rs
+  s_d42133dcdf709c::t_a4822c0649b009 49,89
+  s_d42133dcdf709c::t_d03ce784a40201 100,107
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "0fa6601f1f4359d6cab16aa70392ab1266fd2e67",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_a4822c0649b009": 255,
+    "t_d03ce784a40201": 255
+  }
+}

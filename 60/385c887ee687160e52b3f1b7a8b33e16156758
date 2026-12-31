@@ -1,0 +1,23 @@
+rust/optimizer/src/physical_planner/builder/expression.rs
+  s_db06429e115975::t_484448083d3a2a 778-780,782
+rust/physical-expr/src/evaluate.rs
+  s_db06429e115975::t_2dafe27b2ca437 752
+rust/query/src/codec/walk.rs
+  s_db06429e115975::t_02e98e6f01e2bd 1139-1140
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "60385c887ee687160e52b3f1b7a8b33e16156758",
+  "prompts": {},
+  "sessions": {
+    "s_db06429e115975": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29bbf-c0df-7462-b2c4-bad93dd51b3d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

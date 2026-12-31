@@ -1,0 +1,36 @@
+tests/pgtest/cases/dml/t/outer_reduction.test
+  s_d42133dcdf709c::t_a0e0eb5662ce35 1-14,16-22,24-27,29-30
+  s_d42133dcdf709c::t_264b75b77caff1 15,23,28
+rust/optimizer/src/logical_optimizer/mod.rs
+  s_d42133dcdf709c::t_d314f263eee0a8 20,29,50
+rust/optimizer/src/logical_optimizer/outer.rs
+  s_d42133dcdf709c::t_31fff269e9993d 1-159
+rust/optimizer/src/logical_plan/join.rs
+  s_d42133dcdf709c::t_7cc982434cd3db 66-70,80
+tests/pgtest/cases/dml/r/join_disjunctions.result
+  s_d42133dcdf709c::t_828e5894154682 27,32
+tests/pgtest/cases/dml/r/outer_reduction.result
+  s_d42133dcdf709c::t_770b4bdf30d99a 1-53
+tests/pgtest/cases/dml/t/join_disjunctions.test
+  s_d42133dcdf709c::t_47c93e609e16bd 26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "1fa16116368a43ee64a6c89e17b8f8affcea0fa1",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_264b75b77caff1": 208,
+    "t_a0e0eb5662ce35": 208
+  }
+}

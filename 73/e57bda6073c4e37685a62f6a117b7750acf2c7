@@ -1,0 +1,79 @@
+rust/sql-types/src/sql_type.rs
+  s_d42133dcdf709c::t_0ff9ad653facb5 90-93,95-96,98-107,116-128
+  s_d42133dcdf709c::t_fda9f7c354a2f8 90-93,95-96,98-107,116-128
+rust/values/src/scalar_value.rs
+  s_d42133dcdf709c::t_5a3d4b9d100f0e 123
+  s_d42133dcdf709c::t_c76761d2e51ef0 123
+rust/values/src/scalar_value_view.rs
+  s_d42133dcdf709c::t_f6bedb85dbe0c1 113
+  s_d42133dcdf709c::t_18e8bd854648c4 113
+rust/codegen/src/lower.rs
+  s_d42133dcdf709c::t_3254d9f07accdc 66-67
+  s_d42133dcdf709c::t_572185a7859c62 66-67,184-186,201-203,202-203
+  h_7188249216513d 201,1331
+  s_d42133dcdf709c::t_238c0db57f20c7 1331
+rust/optimizer/src/lib.rs
+  s_d42133dcdf709c::t_a9dff59ed4218d 31
+  s_d42133dcdf709c::t_29f02924f5dacf 1372
+  s_d42133dcdf709c::t_9fa09055d4a7e3 1372
+  s_d42133dcdf709c::t_a6d9d12fe8841b 30
+rust/server/pg-trigger-host/tuple.h
+  s_d42133dcdf709c::t_6808a032e0d2dc 1-14,16
+  s_d42133dcdf709c::t_477d0cc88a3e1e 1-14,16,18
+rust/server/pg-trigger-host/catalog.h
+  s_d42133dcdf709c::t_bdcacce99bfb7c 1-14,16
+rust/optimizer/src/logical_plan.rs
+  s_d42133dcdf709c::t_d96d6176bbbed6 81,84-85,93
+rust/codegen/src/query.rs
+  h_7188249216513d 74,472,563,621,622,944,1029,1168,1201,1272,2473,2668
+  s_d42133dcdf709c::t_a652008283530b 74,472,563,621,622,944,1029,1168,1201,1272,2473,2668
+  s_d42133dcdf709c::t_f666fba64f0985 640,679,791,819,1479
+  s_d42133dcdf709c::t_551a307ce9ebbe 607,924,1135,1167-1168,1199,1379,1419,2450,2458,2465,2650,2828
+  s_d42133dcdf709c::t_a49f83c546d694 68
+rust/sql/src/select.rs
+  h_7188249216513d 41,1163-1164,1193-1194,1200,1405-1406,1524-1525
+  s_d42133dcdf709c::t_d01391300fab7a 41,1163-1164,1193-1194,1200,1405-1406,1524-1525
+rust/catalog/src/relation.rs
+  s_d42133dcdf709c::t_0344412ea8c068 340
+rust/codegen/src/lower/expression.rs
+  h_7188249216513d 96-98
+  s_d42133dcdf709c::t_47fc35155896b5 96-98
+  s_d42133dcdf709c::t_4a74aa4ccb7afa 82-83
+rust/sql/src/rows.rs
+  h_7188249216513d 1318,1333-1334,1341-1342,1365-1366,1403-1404
+  s_d42133dcdf709c::t_6965245871baa9 1318,1333-1334,1341-1342,1365-1366,1403-1404
+rust/sql/src/tests.rs
+  h_7188249216513d 998,1006-1007,1038,1043
+  s_d42133dcdf709c::t_a372f0c40264ba 998,1006-1007,1038,1043
+rust/codegen/src/lower/set.rs
+  s_d42133dcdf709c::t_c1e09f82d2854e 116
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "73e57bda6073c4e37685a62f6a117b7750acf2c7",
+  "prompts": {},
+  "humans": {
+    "h_7188249216513d": {
+      "author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "sessions": {
+    "s_448d4abcaebd32": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282cb-8501-7d83-b82e-64eaceba16c4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    },
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

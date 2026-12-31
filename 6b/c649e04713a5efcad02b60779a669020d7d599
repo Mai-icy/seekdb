@@ -1,0 +1,38 @@
+rust/sql/src/session/explain.rs
+  s_aedb2627f08f0b::t_c15582fc71da55 39,41,45,50-53,72,87-89,91,98-103,111,128,130,163,167-168,171-175,177-182,184-191,193-200,202-228,235-238,240,245-259
+  s_aedb2627f08f0b::t_168c3902146c9d 54,64-69,166,192,229-234,239,241-243
+tests/pgtest/cases/basic/r/explain_nested_filters.result
+  s_aedb2627f08f0b::t_14d55dbda474b3 1-27
+  s_aedb2627f08f0b::t_df4286c79032ad 28-30
+tests/pgtest/cases/basic/t/explain_nested_filters.test
+  s_aedb2627f08f0b::t_e3dba0627cf939 13-14
+  s_aedb2627f08f0b::t_14d55dbda474b3 1-12,15,17-18
+  s_aedb2627f08f0b::t_f8d8b3130464de 16
+rust/catalog/src/resolve/deparse.rs
+  s_aedb2627f08f0b::t_f0f698efc538f8 128-129,131,133,434-439
+tests/pgtest/cases/ddl/r/covering_scan.result
+  s_aedb2627f08f0b::t_af005b7992c7cd 18-21
+tests/pgtest/cases/ddl/t/covering_scan.test
+  s_aedb2627f08f0b::t_bd0bf3fa319342 17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "6bc649e04713a5efcad02b60779a669020d7d599",
+  "prompts": {},
+  "sessions": {
+    "s_aedb2627f08f0b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29686-658a-7533-aa2b-a0b2d91646fa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_14d55dbda474b3": 68,
+    "t_c15582fc71da55": 68,
+    "t_e3dba0627cf939": 68
+  }
+}
