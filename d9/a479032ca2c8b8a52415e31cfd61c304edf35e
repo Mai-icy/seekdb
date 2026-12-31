@@ -12,6 +12,7 @@ rust/sql/src/session/explain/measured.rs
   s_d42133dcdf709c::t_8a865769aeb2c1 514
 rust/sql/src/session/prepared.rs
   s_d42133dcdf709c::t_fcad2657427bea 19,24,47-48
+  s_d42133dcdf709c::t_b3a8cae4f9207a 21,23
 rust/sql/src/session/prepared/scan.rs
   s_d42133dcdf709c::t_fbe3dfda240edd 24,26,39,41,55,123,131
 ---
@@ -29,5 +30,8 @@ rust/sql/src/session/prepared/scan.rs
       },
       "human_author": "Maiicy <Maiicy@foxmail.com>"
     }
+  },
+  "trace_turns": {
+    "t_b3a8cae4f9207a": 252
   }
 }
