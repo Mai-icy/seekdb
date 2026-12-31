@@ -1,0 +1,27 @@
+tests/pgtest/cases/dml/r/nullable_key_filters.result
+  s_db06429e115975::t_d037742298a12b 1-32
+tests/pgtest/cases/dml/t/nullable_key_filters.test
+  s_db06429e115975::t_d037742298a12b 1-14
+rust/optimizer/src/query_optimizer/keys.rs
+  s_db06429e115975::t_c855d1b5dbe81a 20,44-53,87-98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "0b44ed1568fa5d52a78be37c475c411001baac4b",
+  "prompts": {},
+  "sessions": {
+    "s_db06429e115975": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29bbf-c0df-7462-b2c4-bad93dd51b3d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_c855d1b5dbe81a": 58,
+    "t_d037742298a12b": 58
+  }
+}

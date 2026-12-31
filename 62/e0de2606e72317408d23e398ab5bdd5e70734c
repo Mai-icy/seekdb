@@ -1,0 +1,61 @@
+rust/query/src/codec/rule.rs
+  s_aedb2627f08f0b::t_7466259e17c5fe 25-36,38,40,43,63-65,84-86,121-131,220,246-247,252
+  s_aedb2627f08f0b::t_83700f208bb097 206-219,221-245,248-251
+rust/sql/src/session/ddl.rs
+  s_aedb2627f08f0b::t_7466259e17c5fe 655
+rust/catalog/src/edit/rule.rs
+  s_aedb2627f08f0b::t_7466259e17c5fe 73-74,84
+rust/catalog/src/resolve/deparse.rs
+  s_aedb2627f08f0b::t_7466259e17c5fe 455,458,463-474,476,530
+  s_aedb2627f08f0b::t_bc0419180f74d3 450,452-453
+rust/rewrite/src/statement.rs
+  s_aedb2627f08f0b::t_7466259e17c5fe 141
+rust/binding/src/write.rs
+  s_aedb2627f08f0b::t_7466259e17c5fe 171
+rust/catalog/src/rule.rs
+  s_aedb2627f08f0b::t_7466259e17c5fe 21,26,38-39,57,77-79,85-86
+rust/sql/src/session/ddl/rule.rs
+  s_aedb2627f08f0b::t_7466259e17c5fe 21,57,59,64-66,86-90,93,97-101,103-124,128-135,137,143
+  s_aedb2627f08f0b::t_6bf917dd725d3e 144-185
+rust/query/src/write.rs
+  s_aedb2627f08f0b::t_7466259e17c5fe 65-70,103,116
+rust/sql/src/session/copy.rs
+  s_aedb2627f08f0b::t_7466259e17c5fe 194
+rust/binding/src/dml_rule.rs
+  s_aedb2627f08f0b::t_16278a195bc820 106-139
+rust/parser/src/node.rs
+  s_aedb2627f08f0b::t_c479b7cb9bbc94 1151-1175
+rust/rewrite/src/lib.rs
+  s_aedb2627f08f0b::t_4d03cbba50b8c6 189,197
+rust/sql/src/rows.rs
+  s_aedb2627f08f0b::t_abdd07600a0f76 339-341,378,492,500
+rust/sql/src/select.rs
+  s_aedb2627f08f0b::t_823f0c46d06251 87,368,443,469-488,498,514,516-520
+rust/sql/src/session/tests/rewrite.rs
+  s_aedb2627f08f0b::t_e4399427e5f4e8 714-768
+rust/sql/src/session/write.rs
+  s_aedb2627f08f0b::t_7fa9915aab126f 155,162
+rust/sql/src/write.rs
+  s_aedb2627f08f0b::t_9c9aa0a7e85693 173-182,187,191,193-194,348-356
+rust/sql/src/write/rule.rs
+  s_aedb2627f08f0b::t_99b12c5d33f612 38,75-77,91-92,96,99-102,208-215,228-232,244-247,249-256,263-274,278,280-282,335-337,343,371,377-392
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "62e0de2606e72317408d23e398ab5bdd5e70734c",
+  "prompts": {},
+  "sessions": {
+    "s_aedb2627f08f0b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29686-658a-7533-aa2b-a0b2d91646fa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_7466259e17c5fe": 88
+  }
+}

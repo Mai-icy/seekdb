@@ -1,0 +1,23 @@
+rust/server/src/postgres/scalar.rs
+  s_db06429e115975::t_6dc8e1c176e16e 356,366
+tests/pgtest/cases/dml/r/enum_domain_arrays.result
+  s_db06429e115975::t_9ed669aa49dd24 1-2
+tests/pgtest/cases/dml/t/enum_domain_arrays.test
+  s_db06429e115975::t_ec036342e10e7c 8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "f0133f3830c88d9ffddd1cf1c65d0a26e9736aef",
+  "prompts": {},
+  "sessions": {
+    "s_db06429e115975": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29bbf-c0df-7462-b2c4-bad93dd51b3d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

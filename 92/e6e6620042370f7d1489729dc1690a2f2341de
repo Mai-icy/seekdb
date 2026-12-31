@@ -1,0 +1,23 @@
+rust/physical-expr/src/record.rs
+  s_db06429e115975::t_bbb089d63f6098 62-69,294-298
+tests/pgtest/cases/dml/r/enum_array_output.result
+  s_db06429e115975::t_1b1d211e7cedcc 6-9,17-18
+tests/pgtest/cases/dml/t/enum_array_output.test
+  s_db06429e115975::t_ef8deea862db13 12-16,26-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "92e6e6620042370f7d1489729dc1690a2f2341de",
+  "prompts": {},
+  "sessions": {
+    "s_db06429e115975": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29bbf-c0df-7462-b2c4-bad93dd51b3d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

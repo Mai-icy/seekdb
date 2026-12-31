@@ -1,0 +1,32 @@
+tools/sirius/ADAPTER.md
+  s_f1dc34816960f8::t_8e25e3d5caced4 5-9
+tools/sirius/connector/context.cpp
+  s_f1dc34816960f8::t_f2d525bf64522a 121,149-151
+tools/sirius/connector/source_factory.cpp
+  s_f1dc34816960f8::t_76b42f355cf306 25,171
+  s_f1dc34816960f8::t_f2d525bf64522a 71,81,106,146
+tools/sirius/adapter_native_pin.py
+  s_f1dc34816960f8::t_f2d525bf64522a 58-59
+tools/sirius/connector/source_factory.hpp
+  s_f1dc34816960f8::t_76b42f355cf306 16,22
+  s_f1dc34816960f8::t_f2d525bf64522a 15,18,28-30
+tools/sirius/connector/README.md
+  s_f1dc34816960f8::t_8e25e3d5caced4 3-6,12,22-26,63-65,71
+  s_f1dc34816960f8::t_7ec867d2714e35 13-14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "5fdac66db33525e968632853468bf797a841c40b",
+  "prompts": {},
+  "sessions": {
+    "s_f1dc34816960f8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a210c3-0e20-75b1-b60a-d77a0a9117d6",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

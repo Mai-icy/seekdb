@@ -1,0 +1,50 @@
+tools/sirius/README.md
+  s_f1dc34816960f8::t_7341195fce760f 4-6,26
+bazel/substrait.BUILD.bazel
+  s_f1dc34816960f8::t_f06aa531ccea0e 1-44
+bazel/BUILD.bazel
+  s_f1dc34816960f8::t_f06aa531ccea0e 13
+src/sql/engine/ob_physical_plan.cpp
+  s_f1dc34816960f8::t_7341195fce760f 124
+src/sql/engine/substrait/substrait_plan.h
+  s_f1dc34816960f8::t_b9c4f45ff86d84 1-36,40-41
+  s_f1dc34816960f8::t_1d4090530877a7 37-39
+src/sql/engine/ob_physical_plan.h
+  s_f1dc34816960f8::t_7341195fce760f 49,76-77,410
+src/sql/engine/basic/decimal128_encoding.h
+  s_f1dc34816960f8::t_b9c4f45ff86d84 1-63
+src/sql/sql_source_inventory.bzl
+  s_f1dc34816960f8::t_7341195fce760f 1580
+src/sql/engine/substrait/substrait_plan.cpp
+  s_f1dc34816960f8::t_b9c4f45ff86d84 1-87,89-483,488-606,609,611-622
+  s_f1dc34816960f8::t_6262ad0b9adfb6 88,484-487,607-608,610
+MODULE.bazel
+  s_f1dc34816960f8::t_f06aa531ccea0e 15,171-180
+src/sql/engine/sirius/sirius_binary_column.h
+  s_f1dc34816960f8::t_b9c4f45ff86d84 9,19-20,55-56,66,76
+src/sql/BUILD.bazel
+  s_f1dc34816960f8::t_f06aa531ccea0e 231
+src/sql/engine/sirius/sirius_query_result.cpp
+  s_f1dc34816960f8::t_7341195fce760f 5,74,77-94,96,145,153,166,168,210,245-246,248,250,263,268,273-274,276,292,319,377,379,382,394-402,404-405,415,419
+src/sql/ob_sql.cpp
+  s_f1dc34816960f8::t_7341195fce760f 20,2332
+  s_f1dc34816960f8::t_ca5e6989395a6f 2329-2330
+src/sql/engine/sirius/sirius_owner_api.h
+  s_f1dc34816960f8::t_ec5d00bfee53e6 29,32-33,38-39,41-44,52,71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "a6cfdd913351557a8c4a054373b1d4ce4a6317bf",
+  "prompts": {},
+  "sessions": {
+    "s_f1dc34816960f8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a210c3-0e20-75b1-b60a-d77a0a9117d6",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

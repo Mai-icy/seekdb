@@ -1,0 +1,59 @@
+rust/binding/src/catalog.rs
+  s_db06429e115975::t_6cfa64ec8ef8e8 17,69-70,72-78,103-127
+rust/binding/src/declaration/input.rs
+  s_db06429e115975::t_1e3e34f9d6e99d 89,104
+rust/binding/src/overload.rs
+  s_db06429e115975::t_611ceedeaacf77 60,314-318,403,409-412,442,465,622,829-831,833-834,909,1161,1175,1178,1196-1197,1210,1216-1225,1234-1236,1248-1249,1251-1253,1271,1659,1662-1673,1858,1860,1930,1950-1953,1956-1966,1972-1973,2052,2060-2067,2069,2100
+rust/binding/src/overload/resolve.rs
+  s_db06429e115975::t_314c61604e4084 24,269,276-277,283-291,293,295
+rust/binding/src/overload/resolve/coercion.rs
+  s_db06429e115975::t_94c9cf8baed8de 109,139
+rust/binding/src/predicate.rs
+  s_db06429e115975::t_a3d09f5c74ceb2 494,496-498,501,511,516-518
+rust/binding/src/scalar.rs
+  s_db06429e115975::t_00a2f414375efa 464,471,772-774,776,901-909,912,914-915,917
+rust/binding/src/state.rs
+  s_db06429e115975::t_8ee201ce60982e 250-252,256-260
+rust/binding/src/subscript.rs
+  s_db06429e115975::t_4efbd8e909f951 91,317,321-328,330
+rust/executor/src/operator/query.rs
+  s_db06429e115975::t_7d06df134af2fd 1803-1812,1825-1831
+rust/optimizer/src/physical_planner/builder/expression.rs
+  s_db06429e115975::t_570d45a308187a 750-752
+rust/optimizer/src/physical_planner/query.rs
+  s_db06429e115975::t_920b617a11b7b1 1828
+rust/physical-expr/src/evaluate.rs
+  s_db06429e115975::t_8c163e415d3280 670-672
+rust/physical-plan/src/operator.rs
+  s_db06429e115975::t_0d49a7e249de2d 673-674
+rust/sql-function/src/builtins/extended.rs
+  s_db06429e115975::t_3a1597acfdec50 377-381,404-405
+rust/sql-function/src/builtins/postgres.rs
+  s_db06429e115975::t_892d4e46dcdfff 58
+rust/sql-function/src/manager.rs
+  s_db06429e115975::t_d2ba8505f503e8 57,95,98-99,127-131,137
+rust/sql-types/src/sql_type/info.rs
+  s_db06429e115975::t_a232ac5aa992e0 305-312
+rust/sql/src/session/explain/physical/subplan.rs
+  s_db06429e115975::t_2c75317bac3c68 143
+tests/pgtest/cases/dml/r/sql_polymorphic_arrays.result
+  s_db06429e115975::t_b1af4278de82ef 31-52
+tests/pgtest/cases/dml/t/sql_polymorphic_arrays.test
+  s_db06429e115975::t_29e1261142c1de 18-47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "82a19ebab379365168078a5310471ea1bda67dc2",
+  "prompts": {},
+  "sessions": {
+    "s_db06429e115975": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29bbf-c0df-7462-b2c4-bad93dd51b3d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+rust/binding/src/overload.rs
+  s_db06429e115975::t_cc37345bebc80c 1378,1388,1395
+rust/binding/src/predicate.rs
+  s_db06429e115975::t_bbc870256565b4 125-131,573-579
+rust/query/src/codec/walk.rs
+  s_db06429e115975::t_ba4d77998c5e62 479-488
+tests/pgtest/cases/dml/r/enum_expressions.result
+  s_db06429e115975::t_b2ca7e8cb02aa1 1-27
+tests/pgtest/cases/dml/t/enum_expressions.test
+  s_db06429e115975::t_b2069e0124a575 1-40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "356be7054fdacb41bca2edee7cb1ffe908f7019e",
+  "prompts": {},
+  "sessions": {
+    "s_db06429e115975": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29bbf-c0df-7462-b2c4-bad93dd51b3d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

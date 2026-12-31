@@ -1,0 +1,19 @@
+tests/pgtest/cases/basic/r/explain_nested_filters.result
+  s_d42133dcdf709c::t_9ec4cd37f7afd1 15-16,23-25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "05af6a8764921bf609658266e854decb82714e26",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  }
+}

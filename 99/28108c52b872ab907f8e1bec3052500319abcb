@@ -1,0 +1,59 @@
+rust/rewrite/src/generated.rs
+  s_aedb2627f08f0b::t_c8b5eb7a9ed9f2 138-139
+  s_aedb2627f08f0b::t_94ce1928ce3d11 18
+rust/query/src/dml_rule.rs
+  s_aedb2627f08f0b::t_c8b5eb7a9ed9f2 1-52
+rust/query/src/codec/rule.rs
+  s_aedb2627f08f0b::t_c8b5eb7a9ed9f2 1-47,50-70,73-74,76-84,86-88,90-122,126-127,129-136,139-153
+  s_aedb2627f08f0b::t_14a31907813990 48-49,71-72,123-125,128
+  s_aedb2627f08f0b::t_b1d8ed18324a59 75,85,89,137-138
+rust/query/src/lib.rs
+  s_aedb2627f08f0b::t_dd9536b19369d4 48
+  s_aedb2627f08f0b::t_0212208d9348e4 232-234
+rust/rewrite/src/write.rs
+  s_aedb2627f08f0b::t_12d89337d20272 16,23,25-31,38-41,57,64,74,77,84,106,108-109,120,132-133,147,154,157,166,170,193,200-201
+  s_aedb2627f08f0b::t_dd9536b19369d4 21
+  s_aedb2627f08f0b::t_14a31907813990 42-48,50-51,163-164,176-185
+  s_aedb2627f08f0b::t_c8b5eb7a9ed9f2 1-15,17-20,22,24,49,52-56,58-63,65-73,75-76,78-83,85-105,107,110-119,121-131,134-146,148-153,155-156,158-162,165,167-169,171-175,186-192,194-199,202-207
+  s_aedb2627f08f0b::t_c8402a861ba92a 32-37
+rust/sql-types/src/postgres.rs
+  s_aedb2627f08f0b::t_c8b5eb7a9ed9f2 678-707
+  s_aedb2627f08f0b::t_4ef1afbc20c057 677
+rust/rewrite/src/lib.rs
+  s_aedb2627f08f0b::t_c8b5eb7a9ed9f2 268-275,277-299,301-304,306-310
+  s_aedb2627f08f0b::t_59c51a27fda8f9 20,57,90-91,242,264,267,276
+rust/query/src/write.rs
+  s_aedb2627f08f0b::t_c8b5eb7a9ed9f2 19,58,65,79-82,84-91,93,95-107
+  s_aedb2627f08f0b::t_2df0d9c400f2de 16,83,92,94,108
+rust/query/src/codec.rs
+  s_aedb2627f08f0b::t_0b7a2caa36cc6d 28
+rust/query/src/codec/walk.rs
+  s_aedb2627f08f0b::t_f666b1cd29e97d 449
+rust/sql-types/src/postgres/assignment.rs
+  s_aedb2627f08f0b::t_f97333718f9592 19,39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "9928108c52b872ab907f8e1bec3052500319abcb",
+  "prompts": {},
+  "sessions": {
+    "s_aedb2627f08f0b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29686-658a-7533-aa2b-a0b2d91646fa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_12d89337d20272": 95,
+    "t_14a31907813990": 95,
+    "t_15bb5a437c2a45": 95,
+    "t_9baa3df8c6fef6": 95,
+    "t_c8b5eb7a9ed9f2": 95,
+    "t_dd9536b19369d4": 95,
+    "t_f87267b8f3e232": 95
+  }
+}

@@ -1,0 +1,62 @@
+rust/codegen/src/query.rs
+  s_d42133dcdf709c::t_a652008283530b 372,433
+rust/codegen/src/lower.rs
+  s_d42133dcdf709c::t_572185a7859c62 53-54
+rust/query/src/write.rs
+  s_d42133dcdf709c::t_add4591f4454cc 18
+rust/rewrite/src/lib.rs
+  s_d42133dcdf709c::t_1e417bcffde0ea 15-17,242-248,250-251,253
+  s_d42133dcdf709c::t_f85730463e47b5 157-202
+  s_aedb2627f08f0b::t_6c61a5404baf6d 249
+rust/rewrite/src/write.rs
+  s_448d4abcaebd32::t_c8377de8a863d5 1-17,19-40,46,51-64,66-80,82-126,130-138,140-141,143-145,164-167,169-174
+  s_d42133dcdf709c::t_54d6d472c2cd8e 18,41-45,47-50,65,81,127-129,139,142,168
+  s_aedb2627f08f0b::t_6c61a5404baf6d 146-163
+rust/sql/src/lib.rs
+  s_d42133dcdf709c::t_33f3b8c756a6d4 23-29,31-35
+  s_aedb2627f08f0b::t_6c61a5404baf6d 30
+rust/sql/src/select.rs
+  s_d42133dcdf709c::t_08c7e40ebb1fc9 459-484,496,498,501
+  s_aedb2627f08f0b::t_112f96540ee859 493
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "631cec44bd41ea3b9a78a3047c93d7f6d4ab7157",
+  "prompts": {},
+  "humans": {
+    "h_7188249216513d": {
+      "author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "sessions": {
+    "s_448d4abcaebd32": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282cb-8501-7d83-b82e-64eaceba16c4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    },
+    "s_aedb2627f08f0b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29686-658a-7533-aa2b-a0b2d91646fa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    },
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_112f96540ee859": 37,
+    "t_6c61a5404baf6d": 37
+  }
+}
