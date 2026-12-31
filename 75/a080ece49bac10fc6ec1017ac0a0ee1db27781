@@ -1,0 +1,24 @@
+rust/sql/src/plan_cache/mutation.rs
+  s_d42133dcdf709c::t_a9f49e2625acb0 88-89
+rust/sql/src/plan_cache/shape.rs
+  s_d42133dcdf709c::t_55082d5355215c 64-69,74,87-90,92-94,97,102-104
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "75a080ece49bac10fc6ec1017ac0a0ee1db27781",
+  "prompts": {},
+  "sessions": {
+    "s_d42133dcdf709c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282dd-d6bf-7630-a4ff-607ec7c300d9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Maiicy <Maiicy@foxmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_2d85457c623e42": 277
+  }
+}
